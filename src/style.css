@@ -72,19 +72,21 @@
   color: #63a66b;
 }
 
-nav {
+/* Navigation Bar - Restrict styles to legacy navbar */
+
+.navbar nav {
   display: flex;
   gap: 30px;
 }
 
-nav a {
+.navbar nav a {
   text-decoration: none;
   color: #344b3b;
   font-size: 15px;
   font-weight: 500;
 }
 
-nav a:hover {
+.navbar nav a:hover {
   color: #58a367;
 }
 
@@ -377,11 +379,10 @@ td {
     gap: 20px;
   }
 
-  nav {
-    flex-wrap: wrap;
-    gap: 15px;
-  }
-
+ .navbar nav {
+  flex-wrap: wrap;
+  gap: 15px;
+}
 }
 
 /* Expired Product Status */

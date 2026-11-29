@@ -1,5 +1,6 @@
 
-import { useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { RecentActivity } from '../Activity.js';
 
 // ======================================
@@ -9,6 +10,25 @@ import { RecentActivity } from '../Activity.js';
 function Dashboard() {
 
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Scroll to Analytics when Analytics route opens
+  useEffect(() => {
+
+    if (location.pathname !== '/analytics') {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      document.getElementById('analytics')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+      });
+    }, 300);
+
+    return () => clearTimeout(timer);
+
+  }, [location.pathname]);
 
   // Read saved data safely
   function getSavedData(key) {
@@ -23,10 +43,7 @@ function Dashboard() {
   const resources = getSavedData('lifeloopResources');
   const tasks = getSavedData('lifeloopTasks');
 
-  // ======================================
   // TASK STATISTICS
-  // ======================================
-
   const totalTasks = tasks.length;
 
   const completedTasks = tasks.filter(
@@ -35,10 +52,7 @@ function Dashboard() {
 
   const pendingTasks = totalTasks - completedTasks;
 
-  // ======================================
   // EXPIRY STATISTICS
-  // ======================================
-
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -64,18 +78,50 @@ function Dashboard() {
     return days >= 0 && days <= 7;
   }).length;
 
-  // ======================================
   // TASK COMPLETION
-  // ======================================
-
   const completionRate = totalTasks > 0
     ? Math.round((completedTasks / totalTasks) * 100)
     : 0;
 
-  // ======================================
-  // STATISTICS
-  // ======================================
+  // ANALYTICS CALCULATIONS
+  const safeProducts = Math.max(
+    products.length - expiredProducts - expiringSoon,
+    0
+  );
 
+  const claimedResources = resources.filter(resource => {
+    const status = String(resource.status || '').toLowerCase();
+
+    return status === 'claimed' || resource.claimed === true;
+  }).length;
+
+  const availableResources = Math.max(
+    resources.length - claimedResources,
+    0
+  );
+
+  function getPercentage(value, total) {
+    return total > 0
+      ? Math.round((value / total) * 100)
+      : 0;
+  }
+
+  const safePercentage = getPercentage(
+    safeProducts,
+    products.length
+  );
+
+  const expiringPercentage = getPercentage(
+    expiringSoon,
+    products.length
+  );
+
+  const expiredPercentage = getPercentage(
+    expiredProducts,
+    products.length
+  );
+
+  // DASHBOARD STATISTICS
   const statistics = [
     {
       title: 'Total Products',
@@ -117,29 +163,27 @@ function Dashboard() {
 
   return (
 
-    <div className="w-full max-w-none mx-auto">
+    <div className="w-full max-w-7xl mx-auto">
 
-      {/* SYSTEM STATUS BANNER */}
+      {/* SYSTEM STATUS */}
 
       <div className="bg-gradient-to-r from-green-700 via-emerald-600 to-teal-600
-                      text-white rounded-2xl shadow-lg
-                      p-6 md:p-7 mb-9">
+                      text-white rounded-2xl shadow-md
+                      p-4 md:p-5 mb-7">
 
-        <div className="flex flex-wrap justify-between items-center gap-5">
+        <div className="flex flex-wrap justify-between items-center gap-4">
 
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-4">
 
-            <span className="text-4xl">
-              🌱
-            </span>
+            <span className="text-3xl">🌱</span>
 
             <div>
 
-              <h2 className="text-xl font-extrabold">
+              <h2 className="text-lg font-bold">
                 LifeLoop System Status
               </h2>
 
-              <p className="text-sm md:text-base mt-1">
+              <p className="text-xs md:text-sm mt-1">
                 Version 1.0.0 | development environment
               </p>
 
@@ -147,19 +191,19 @@ function Dashboard() {
 
           </div>
 
-          <div className="flex items-center gap-3 font-bold text-base">
+          <div className="flex items-center gap-2 font-semibold text-sm">
 
-            <span className="w-3 h-3 bg-green-300 rounded-full"></span>
+            <span className="w-2.5 h-2.5 bg-green-300 rounded-full"></span>
 
             System Operational
 
-            <span className="ml-3 text-xl">✓</span>
+            <span className="ml-1 text-lg">✓</span>
 
           </div>
 
         </div>
 
-        <p className="mt-4 text-sm md:text-base">
+        <p className="mt-3 text-sm">
           ♻️ Keep track of your products and help reduce waste!
         </p>
 
@@ -167,20 +211,15 @@ function Dashboard() {
 
       {/* WELCOME SECTION */}
 
-      <div className="mb-10">
+      <div className="mb-7">
 
-        <h1 className="text-3xl md:text-4xl lg:text-5xl
-                       font-extrabold text-green-900">
-
+        <h1 className="text-2xl md:text-3xl font-bold text-green-900">
           Welcome to LifeLoop! 🌱
-
         </h1>
 
-        <p className="text-gray-600 mt-3 text-base md:text-xl">
-
+        <p className="text-gray-600 mt-2 text-sm md:text-base">
           Manage your products, track expiry dates and share
           resources with your community.
-
         </p>
 
       </div>
@@ -188,38 +227,38 @@ function Dashboard() {
       {/* PRODUCT AND RESOURCE STATISTICS */}
 
       <div className="grid grid-cols-1 sm:grid-cols-2
-                      xl:grid-cols-4 gap-6 lg:gap-8 mb-12">
+                      xl:grid-cols-4 gap-4 mb-8">
 
         {statistics.map(item => (
 
           <div
             key={item.title}
-            className={`bg-white rounded-3xl shadow-lg
-                        p-7 md:p-8 min-h-64
-                        border-l-[6px] ${item.color}
+            className={`bg-white rounded-2xl shadow-md
+                        p-5 min-h-44
+                        border-l-4 ${item.color}
                         hover:-translate-y-1
                         transition duration-200`}
           >
 
-            <div className="flex justify-between items-center gap-3">
+            <div className="flex justify-between items-center gap-2">
 
               <div>
 
-                <p className="text-gray-500 text-lg font-medium">
+                <p className="text-gray-500 text-sm font-medium">
                   {item.title}
                 </p>
 
-                <h2 className={`text-5xl font-extrabold mt-5 ${item.text}`}>
+                <h2 className={`text-3xl font-bold mt-3 ${item.text}`}>
                   {item.value}
                 </h2>
 
-                <p className="text-gray-500 text-base mt-3">
+                <p className="text-gray-500 text-xs mt-2">
                   {item.description}
                 </p>
 
               </div>
 
-              <span className="text-4xl md:text-5xl">
+              <span className="text-3xl">
                 {item.icon}
               </span>
 
@@ -234,42 +273,42 @@ function Dashboard() {
       {/* TASK STATISTICS */}
 
       <div className="grid grid-cols-1 sm:grid-cols-2
-                      xl:grid-cols-3 gap-6 lg:gap-8 mb-12">
+                      xl:grid-cols-3 gap-4 mb-8">
 
         <div className="bg-white rounded-2xl shadow-md
-                        border-l-[6px] border-blue-500 p-7">
+                        border-l-4 border-blue-500 p-5">
 
-          <p className="text-gray-500 text-lg">
+          <p className="text-gray-500 text-sm">
             Total Tasks
           </p>
 
-          <h2 className="text-4xl font-extrabold text-blue-700 mt-4">
+          <h2 className="text-3xl font-bold text-blue-700 mt-3">
             {totalTasks}
           </h2>
 
         </div>
 
         <div className="bg-white rounded-2xl shadow-md
-                        border-l-[6px] border-green-500 p-7">
+                        border-l-4 border-green-500 p-5">
 
-          <p className="text-gray-500 text-lg">
+          <p className="text-gray-500 text-sm">
             Completed Tasks
           </p>
 
-          <h2 className="text-4xl font-extrabold text-green-700 mt-4">
+          <h2 className="text-3xl font-bold text-green-700 mt-3">
             {completedTasks}
           </h2>
 
         </div>
 
         <div className="bg-white rounded-2xl shadow-md
-                        border-l-[6px] border-orange-500 p-7">
+                        border-l-4 border-orange-500 p-5">
 
-          <p className="text-gray-500 text-lg">
+          <p className="text-gray-500 text-sm">
             Pending Tasks
           </p>
 
-          <h2 className="text-4xl font-extrabold text-orange-600 mt-4">
+          <h2 className="text-3xl font-bold text-orange-600 mt-3">
             {pendingTasks}
           </h2>
 
@@ -277,32 +316,289 @@ function Dashboard() {
 
       </div>
 
+      {/* ======================================
+          DASHBOARD ANALYTICS
+      ====================================== */}
+
+      <section id="analytics" className="mb-8 scroll-mt-24">
+
+        <div className="mb-5">
+
+          <h2 className="text-xl md:text-2xl font-bold text-green-900">
+            Dashboard Analytics 📊
+          </h2>
+
+          <p className="text-gray-500 text-sm mt-2">
+            Monitor your sustainability activities and progress.
+          </p>
+
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+          {/* PRODUCT EXPIRY CHART */}
+
+          <div className="bg-white rounded-2xl shadow-md p-5">
+
+            <h3 className="text-lg font-bold text-green-900 mb-2">
+              Product Expiry Overview
+            </h3>
+
+            <p className="text-xs text-gray-500 mb-5">
+              Status of your tracked products.
+            </p>
+
+            <div className="flex h-7 w-full overflow-hidden rounded-full bg-gray-100">
+
+              <div
+                className="bg-green-500 transition-all"
+                style={{ width: `${safePercentage}%` }}
+                title={`Safe: ${safePercentage}%`}
+              />
+
+              <div
+                className="bg-orange-400 transition-all"
+                style={{ width: `${expiringPercentage}%` }}
+                title={`Expiring: ${expiringPercentage}%`}
+              />
+
+              <div
+                className="bg-red-500 transition-all"
+                style={{ width: `${expiredPercentage}%` }}
+                title={`Expired: ${expiredPercentage}%`}
+              />
+
+            </div>
+
+            <div className="grid grid-cols-3 gap-3 mt-5">
+
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 bg-green-500 rounded-full" />
+                  <span className="text-xs text-gray-600">Safe</span>
+                </div>
+
+                <h3 className="text-xl font-bold text-green-700 mt-2">
+                  {safeProducts}
+                </h3>
+              </div>
+
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 bg-orange-400 rounded-full" />
+                  <span className="text-xs text-gray-600">Expiring</span>
+                </div>
+
+                <h3 className="text-xl font-bold text-orange-600 mt-2">
+                  {expiringSoon}
+                </h3>
+              </div>
+
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 bg-red-500 rounded-full" />
+                  <span className="text-xs text-gray-600">Expired</span>
+                </div>
+
+                <h3 className="text-xl font-bold text-red-600 mt-2">
+                  {expiredProducts}
+                </h3>
+              </div>
+
+            </div>
+
+            {products.length === 0 && (
+              <p className="text-xs text-gray-400 mt-4">
+                Add products to see your expiry analytics.
+              </p>
+            )}
+
+          </div>
+
+          {/* TASK PERFORMANCE CHART */}
+
+          <div className="bg-white rounded-2xl shadow-md p-5">
+
+            <h3 className="text-lg font-bold text-green-900 mb-2">
+              Task Performance
+            </h3>
+
+            <p className="text-xs text-gray-500 mb-5">
+              Your overall task completion progress.
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-center
+                            justify-around gap-6">
+
+              <div
+                className="w-36 h-36 rounded-full flex items-center
+                           justify-center shrink-0"
+                style={{
+                  background: `conic-gradient(
+                    #16a34a ${completionRate}%,
+                    #e5e7eb ${completionRate}%
+                  )`
+                }}
+                role="img"
+                aria-label={`Task completion ${completionRate}%`}
+              >
+
+                <div className="w-24 h-24 bg-white rounded-full
+                                flex flex-col items-center justify-center">
+
+                  <span className="text-2xl font-bold text-green-700">
+                    {completionRate}%
+                  </span>
+
+                  <span className="text-xs text-gray-500">
+                    Completed
+                  </span>
+
+                </div>
+
+              </div>
+
+              <div className="space-y-4 w-full sm:w-auto">
+
+                <div>
+                  <p className="text-xs text-gray-500">Total Tasks</p>
+                  <h3 className="text-xl font-bold text-blue-700">
+                    {totalTasks}
+                  </h3>
+                </div>
+
+                <div>
+                  <p className="text-xs text-gray-500">Completed Tasks</p>
+                  <h3 className="text-xl font-bold text-green-700">
+                    {completedTasks}
+                  </h3>
+                </div>
+
+                <div>
+                  <p className="text-xs text-gray-500">Pending Tasks</p>
+                  <h3 className="text-xl font-bold text-orange-600">
+                    {pendingTasks}
+                  </h3>
+                </div>
+
+              </div>
+
+            </div>
+
+            {totalTasks === 0 && (
+              <p className="text-xs text-gray-400 mt-4">
+                Add tasks to see your performance analytics.
+              </p>
+            )}
+
+          </div>
+
+          {/* RESOURCE SHARING CHART */}
+
+          <div className="bg-white rounded-2xl shadow-md p-5 lg:col-span-2">
+
+            <h3 className="text-lg font-bold text-green-900 mb-2">
+              Community Resource Sharing 🤝
+            </h3>
+
+            <p className="text-xs text-gray-500 mb-5">
+              Overview of resources shared with your community.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+
+              <div className="bg-emerald-50 rounded-xl p-4">
+
+                <p className="text-sm text-gray-600 font-medium">
+                  Available Resources
+                </p>
+
+                <h3 className="text-2xl font-bold text-green-700 mt-2">
+                  {availableResources}
+                </h3>
+
+                <div className="w-full h-2.5 bg-green-100 rounded-full mt-3 overflow-hidden">
+
+                  <div
+                    className="h-full bg-green-500 rounded-full transition-all"
+                    style={{
+                      width: `${getPercentage(
+                        availableResources,
+                        resources.length
+                      )}%`
+                    }}
+                  />
+
+                </div>
+
+              </div>
+
+              <div className="bg-purple-50 rounded-xl p-4">
+
+                <p className="text-sm text-gray-600 font-medium">
+                  Claimed Resources
+                </p>
+
+                <h3 className="text-2xl font-bold text-purple-700 mt-2">
+                  {claimedResources}
+                </h3>
+
+                <div className="w-full h-2.5 bg-purple-100 rounded-full mt-3 overflow-hidden">
+
+                  <div
+                    className="h-full bg-purple-500 rounded-full transition-all"
+                    style={{
+                      width: `${getPercentage(
+                        claimedResources,
+                        resources.length
+                      )}%`
+                    }}
+                  />
+
+                </div>
+
+              </div>
+
+            </div>
+
+            {resources.length === 0 && (
+              <p className="text-xs text-gray-400 mt-4">
+                Share resources to see your community analytics.
+              </p>
+            )}
+
+          </div>
+
+        </div>
+
+      </section>
+
       {/* QUICK ACTIONS */}
 
-      <div className="bg-white rounded-3xl shadow-lg
-                      p-6 md:p-8 mb-10">
+      <div className="bg-white rounded-2xl shadow-md
+                      p-5 mb-8">
 
-        <h2 className="text-2xl font-extrabold text-green-900 mb-7">
+        <h2 className="text-xl font-bold text-green-900 mb-5">
           Quick Actions
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2
-                        xl:grid-cols-3 gap-6">
+                        xl:grid-cols-3 gap-4">
 
           <button
             onClick={() => navigate('/expiry')}
-            className="p-6 rounded-2xl bg-green-50
+            className="p-5 rounded-xl bg-green-50
                        hover:bg-green-100 text-left
                        transition hover:-translate-y-1"
           >
 
-            <span className="text-4xl">⏰</span>
+            <span className="text-3xl">⏰</span>
 
-            <h3 className="font-bold text-green-800 mt-4 text-lg">
+            <h3 className="font-semibold text-green-800 mt-3 text-base">
               Track Expiry
             </h3>
 
-            <p className="text-gray-600 mt-2">
+            <p className="text-gray-600 text-sm mt-2">
               Add and manage your products.
             </p>
 
@@ -310,18 +606,18 @@ function Dashboard() {
 
           <button
             onClick={() => navigate('/sharing')}
-            className="p-6 rounded-2xl bg-emerald-50
+            className="p-5 rounded-xl bg-emerald-50
                        hover:bg-emerald-100 text-left
                        transition hover:-translate-y-1"
           >
 
-            <span className="text-4xl">♻️</span>
+            <span className="text-3xl">♻️</span>
 
-            <h3 className="font-bold text-green-800 mt-4 text-lg">
+            <h3 className="font-semibold text-green-800 mt-3 text-base">
               Share Resources
             </h3>
 
-            <p className="text-gray-600 mt-2">
+            <p className="text-gray-600 text-sm mt-2">
               Share resources with your community.
             </p>
 
@@ -329,18 +625,18 @@ function Dashboard() {
 
           <button
             onClick={() => navigate('/tasks')}
-            className="p-6 rounded-2xl bg-blue-50
+            className="p-5 rounded-xl bg-blue-50
                        hover:bg-blue-100 text-left
                        transition hover:-translate-y-1"
           >
 
-            <span className="text-4xl">📝</span>
+            <span className="text-3xl">📝</span>
 
-            <h3 className="font-bold text-blue-800 mt-4 text-lg">
+            <h3 className="font-semibold text-blue-800 mt-3 text-base">
               Manage Tasks
             </h3>
 
-            <p className="text-gray-600 mt-2">
+            <p className="text-gray-600 text-sm mt-2">
               Create and complete your daily tasks.
             </p>
 
@@ -352,10 +648,10 @@ function Dashboard() {
 
       {/* RECENT ACTIVITY */}
 
-      <div className="bg-white rounded-3xl shadow-lg
-                      p-6 md:p-8 mb-10 overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-md
+                      p-5 mb-8 overflow-hidden">
 
-        <h2 className="text-2xl font-extrabold text-green-800 mb-6">
+        <h2 className="text-xl font-bold text-green-800 mb-5">
           Recent Activity 📋
         </h2>
 
@@ -370,35 +666,35 @@ function Dashboard() {
 
       {/* TASK PROGRESS */}
 
-      <div className="bg-white rounded-3xl shadow-lg p-6 md:p-8">
+      <div className="bg-white rounded-2xl shadow-md p-5">
 
-        <h2 className="text-2xl font-extrabold text-green-900 mb-6">
+        <h2 className="text-xl font-bold text-green-900 mb-5">
           Task Progress
         </h2>
 
         <div className="flex justify-between items-center mb-3">
 
-          <span className="text-gray-600">
+          <span className="text-sm text-gray-600">
             Completion Rate
           </span>
 
-          <span className="font-bold text-green-700 text-lg">
+          <span className="font-bold text-green-700 text-base">
             {completionRate}%
           </span>
 
         </div>
 
-        <div className="w-full bg-gray-200 rounded-full h-4 overflow-hidden">
+        <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
 
           <div
             className="bg-gradient-to-r from-green-500 to-emerald-500
-                       h-4 rounded-full transition-all duration-500"
+                       h-3 rounded-full transition-all duration-500"
             style={{ width: `${completionRate}%` }}
           />
 
         </div>
 
-        <p className="text-gray-500 mt-4">
+        <p className="text-gray-500 text-sm mt-3">
           Keep completing your tasks to make LifeLoop more sustainable!
         </p>
 
@@ -408,5 +704,6 @@ function Dashboard() {
 
   );
 }
+
 
 export default Dashboard;

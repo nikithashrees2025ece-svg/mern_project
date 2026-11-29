@@ -5,6 +5,7 @@ function Sidebar({ isOpen, onNavigate }) {
 
   const menuItems = [
     { name: 'Dashboard', path: '/dashboard', icon: '🏠' },
+    { name: 'Analytics', path: '/analytics', icon: '📊' },
     { name: 'Task Manager', path: '/tasks', icon: '📝' },
     { name: 'Expiry Tracker', path: '/expiry', icon: '⏰' },
     { name: 'Resource Sharing', path: '/sharing', icon: '♻️' },
@@ -16,9 +17,9 @@ function Sidebar({ isOpen, onNavigate }) {
     <aside
       className={`
         fixed md:sticky top-0 left-0 z-40
-        w-[22rem] max-w-[85vw] min-h-screen
+        w-64 max-w-[85vw] min-h-screen
         bg-gradient-to-b from-slate-900 via-green-950 to-emerald-950
-        text-white p-7 flex flex-col
+        text-white p-5 flex flex-col
         transition-transform duration-300
         ${isOpen ? 'translate-x-0' : '-translate-x-full'}
         md:translate-x-0
@@ -26,33 +27,36 @@ function Sidebar({ isOpen, onNavigate }) {
     >
 
       {/* SIDEBAR HEADING */}
-      <div className="mb-11">
 
-        <p className="text-sm font-extrabold tracking-widest text-emerald-300 mb-4">
+      <div className="mb-8">
+
+        <p className="text-xs font-bold tracking-widest text-emerald-300 mb-3">
           MAIN MENU
         </p>
 
-        <h2 className="text-3xl font-extrabold text-white">
+        <h2 className="text-2xl font-bold text-white">
           Workspace
         </h2>
 
-        <div className="w-16 h-1.5 bg-emerald-400 rounded-full mt-5"></div>
+        <div className="w-14 h-1 bg-emerald-400 rounded-full mt-4"></div>
 
       </div>
 
       {/* NAVIGATION */}
-      <nav className="flex flex-col gap-8">
+
+      <nav className="flex flex-col gap-3">
 
         {menuItems.map((item) => (
 
           <NavLink
             key={item.path}
             to={item.path}
+            end={item.path === '/dashboard'}
             onClick={onNavigate}
             className={({ isActive }) => `
               flex items-center gap-3
-              px-6 py-5 rounded-2xl
-              text-lg font-semibold
+              px-4 py-3 rounded-xl
+              text-base font-semibold
               transition-all duration-200
               ${
                 isActive
@@ -62,7 +66,7 @@ function Sidebar({ isOpen, onNavigate }) {
             `}
           >
 
-            <span className="text-xl">
+            <span className="text-lg">
               {item.icon}
             </span>
 
@@ -77,19 +81,20 @@ function Sidebar({ isOpen, onNavigate }) {
       </nav>
 
       {/* BOTTOM MESSAGE */}
-      <div className="mt-auto bg-green-900/80 p-5 rounded-2xl">
 
-        <h3 className="font-bold text-emerald-300 text-lg">
+      <div className="mt-auto bg-green-900/80 p-4 rounded-xl">
+
+        <h3 className="font-bold text-emerald-300 text-base">
           🌿 Go Green!
         </h3>
 
-        <p className="text-sm text-gray-300 mt-2 leading-relaxed">
+        <p className="text-xs text-gray-300 mt-2 leading-relaxed">
           Small actions create a better tomorrow.
         </p>
 
       </div>
 
-      <p className="text-xs text-gray-400 text-center mt-6">
+      <p className="text-xs text-gray-400 text-center mt-4">
         LifeLoop © 2026
       </p>
 
