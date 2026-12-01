@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useState } from 'react';
+import API from '../api';
 import { addActivity } from '../Activity.js';
 import { addNotification } from '../Notifications.js';
 
@@ -68,7 +69,8 @@ function formatDate(date) {
 function ExpiryTracker() {
   const todayString = getTodayString();
 
-  const [products, setProducts] = useState(getSavedProducts);
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   const [form, setForm] = useState({
     name: '',
@@ -83,11 +85,23 @@ function ExpiryTracker() {
 
   // Save products whenever they change
   useEffect(() => {
-    localStorage.setItem(
-      'lifeloopProducts',
-      JSON.stringify(products)
-    );
-  }, [products]);
+    fetchProducts();
+}, []);
+
+async function fetchProducts() {
+    try {
+        setLoading(true);
+
+        const response = await API.get('/products');
+
+        setProducts(response.data);
+    } catch (error) {
+        console.error('Error fetching products:', error);
+        alert('Unable to load products from the server.');
+    } finally {
+        setLoading(false);
+    }
+}
 
   // Calculate statistics
   const statistics = useMemo(() => {
@@ -141,149 +155,145 @@ function ExpiryTracker() {
   }
 
   // Add a new product
-  function handleSubmit(event) {
-    event.preventDefault();
+  async function handleSubmit(e) {
+    e.preventDefault();
 
     const name = form.name.trim();
     const quantity = Number(form.quantity);
 
-    if (
-      !name ||
-      !form.expiryDate ||
-      !Number.isInteger(quantity) ||
-      quantity < 1 ||
-      quantity > 100000
-    ) {
-      alert('Please enter valid product details.');
-      return;
+    if (!name || !form.expiryDate || !form.manufacturingDate || quantity <= 0) {
+        alert('Please fill all required fields correctly.');
+        return;
     }
 
-    if (form.expiryDate < todayString) {
-      alert('Expiry date cannot be in the past.');
-      return;
+    try {
+        const response = await API.post('/products', {
+            productName: name,
+            category: form.category,
+            manufacturingDate: form.manufacturingDate,
+            expiryDate: form.expiryDate,
+            productQuantity: quantity
+        });
+
+        setProducts(prev => [...prev, response.data]);
+
+        addActivity(`Added product: ${name}`);
+        addNotification(`New product added: ${name}`, 'product');
+
+        setForm({
+            name: '',
+            category: 'Food',
+            manufacturingDate: '',
+            expiryDate: '',
+            quantity: '1'
+        });
+
+        alert('Product added successfully!');
+    } catch (error) {
+        console.error('Error adding product:', error);
+        alert('Unable to add product. Please check the backend server.');
     }
-
-    if (
-      form.manufacturingDate &&
-      form.manufacturingDate > todayString
-    ) {
-      alert('Manufacturing date cannot be in the future.');
-      return;
-    }
-
-    if (
-      form.manufacturingDate &&
-      form.manufacturingDate > form.expiryDate
-    ) {
-      alert('Manufacturing date cannot be after expiry date.');
-      return;
-    }
-
-    const newProduct = {
-      id: Date.now(),
-      name,
-      category: form.category,
-      manufacturingDate: form.manufacturingDate,
-      expiryDate: form.expiryDate,
-      quantity
-    };
-
-    setProducts((previousProducts) => [
-      ...previousProducts,
-      newProduct
-    ]);
-
-    addActivity(`Added product: ${name}`, 'product');
-    addNotification(`New product added: ${name}`, 'product');
-
-    setForm({
-      name: '',
-      category: 'Food',
-      manufacturingDate: '',
-      expiryDate: '',
-      quantity: '1'
-    });
-  }
-
+}
   // Edit product details
-  function handleEdit(product) {
+  async function handleEdit(product) {
     const updatedName = prompt(
-      'Enter product name:',
-      product.name || product.productName || ''
+        'Enter product name:',
+        product.name || product.productName || ''
     );
 
     if (updatedName === null) return;
 
     if (!updatedName.trim()) {
-      alert('Product name cannot be empty.');
-      return;
+        alert('Product name cannot be empty.');
+        return;
     }
 
     const updatedExpiry = prompt(
-      'Enter expiry date (YYYY-MM-DD):',
-      product.expiryDate
+        'Enter expiry date (YYYY-MM-DD):',
+        String(product.expiryDate).slice(0, 10)
     );
 
     if (updatedExpiry === null) return;
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(updatedExpiry)) {
-      alert('Enter date in YYYY-MM-DD format.');
-      return;
+        alert('Enter date in YYYY-MM-DD format.');
+        return;
     }
 
     const parsedDate = new Date(`${updatedExpiry}T00:00:00`);
 
     if (
-      isNaN(parsedDate.getTime()) ||
-      parsedDate.getFullYear() !== Number(updatedExpiry.slice(0, 4)) ||
-      parsedDate.getMonth() + 1 !== Number(updatedExpiry.slice(5, 7)) ||
-      parsedDate.getDate() !== Number(updatedExpiry.slice(8, 10))
+        isNaN(parsedDate.getTime()) ||
+        parsedDate.getFullYear() !== Number(updatedExpiry.slice(0, 4)) ||
+        parsedDate.getMonth() + 1 !== Number(updatedExpiry.slice(5, 7)) ||
+        parsedDate.getDate() !== Number(updatedExpiry.slice(8, 10))
     ) {
-      alert('Please enter a valid calendar date.');
-      return;
+        alert('Please enter a valid calendar date.');
+        return;
     }
 
-    setProducts((previousProducts) =>
-      previousProducts.map((item) =>
-        String(item.id) === String(product.id)
-          ? {
-              ...item,
-              name: updatedName.trim(),
-              expiryDate: updatedExpiry
-            }
-          : item
-      )
-    );
+    try {
+        const productId = product._id || product.id;
 
-    addActivity(`Updated product: ${updatedName.trim()}`, 'product');
-  }
+        const response = await API.put(`/products/${productId}`, {
+            productName: updatedName.trim(),
+            category: product.category,
+            manufacturingDate: String(product.manufacturingDate).slice(0, 10),
+            expiryDate: updatedExpiry,
+            productQuantity: product.productQuantity ?? product.quantity
+        });
 
+        setProducts((previousProducts) =>
+            previousProducts.map((item) =>
+                String(item._id || item.id) === String(productId)
+                    ? response.data
+                    : item
+            )
+        );
+
+        addActivity(`Updated product: ${updatedName.trim()}`, 'product');
+
+        alert('Product updated successfully!');
+    } catch (error) {
+        console.error('Error updating product:', error);
+        alert('Unable to update product. Please check the backend server.');
+    }
+}
   // Delete product
-  function handleDelete(product) {
+  async function handleDelete(product) {
     const confirmed = window.confirm(
-      'Are you sure you want to delete this product?'
+        'Are you sure you want to delete this product?'
     );
 
     if (!confirmed) return;
 
-    setProducts((previousProducts) =>
-      previousProducts.filter(
-        (item) => String(item.id) !== String(product.id)
-      )
-    );
+    try {
+        const productId = product._id || product.id;
 
-    addActivity(
-      `Deleted product: ${product.name || product.productName}`,
-      'product'
-    );
-  }
+        await API.delete(`/products/${productId}`);
 
-  const statusColors = {
+        setProducts((previousProducts) =>
+            previousProducts.filter(
+                (item) => String(item._id || item.id) !== String(productId)
+            )
+        );
+
+        addActivity(
+            `Deleted product: ${product.name || product.productName}`,
+            'product'
+        );
+
+        alert('Product deleted successfully!');
+    } catch (error) {
+        console.error('Error deleting product:', error);
+        alert('Unable to delete product. Please check the backend server.');
+    }
+}
+const statusColors = {
     safe: 'bg-green-100 text-green-700 border-green-500',
     soon: 'bg-orange-100 text-orange-700 border-orange-500',
     expired: 'bg-red-100 text-red-700 border-red-500'
-  };
-
+};
   function getDaysMessage(status) {
     if (status.type === 'expired') {
       return `Expired ${status.days} day(s) ago`;

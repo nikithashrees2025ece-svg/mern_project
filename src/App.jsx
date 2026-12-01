@@ -10,6 +10,7 @@ import {
 
 import Home from './pages/Home.jsx';
 import Login from './pages/Login.jsx';
+import Signup from './Signup.jsx';
 
 import Navbar from './components/Navbar.jsx';
 import Sidebar from './components/Sidebar.jsx';
@@ -23,27 +24,16 @@ import Notifications from './pages/Notifications.jsx';
 
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
-// ======================================
-// PROTECT DASHBOARD PAGES
-// ======================================
-
 function ProtectedRoute() {
-
   const isLoggedIn =
     localStorage.getItem('isLoggedIn') === 'true';
 
   return isLoggedIn
     ? <Outlet />
     : <Navigate to="/login" replace />;
-
 }
 
-// ======================================
-// APPLICATION LAYOUT
-// ======================================
-
 function AppLayout() {
-
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   function closeSidebar() {
@@ -51,7 +41,6 @@ function AppLayout() {
   }
 
   return (
-
     <div className="min-h-screen bg-green-50">
 
       <Navbar
@@ -74,93 +63,47 @@ function AppLayout() {
         />
 
         <main className="flex-1 min-w-0 p-4 md:p-6">
-
           <Outlet />
-
         </main>
 
       </div>
-
     </div>
-
   );
-
 }
 
-// ======================================
-// MAIN APP
-// ======================================
-
 function App() {
-
   return (
-
     <ErrorBoundary>
 
       <Routes>
 
-        {/* HOME PAGE */}
+        <Route path="/" element={<Home />} />
 
-        <Route
-          path="/"
-          element={<Home />}
-        />
+        <Route path="/login" element={<Login />} />
 
-        {/* LOGIN PAGE */}
-
-        <Route
-          path="/login"
-          element={<Login />}
-        />
-
-        {/* PROTECTED APPLICATION PAGES */}
+        <Route path="/signup" element={<Signup />} />
 
         <Route element={<ProtectedRoute />}>
 
           <Route element={<AppLayout />}>
 
-            <Route
-              path="/dashboard"
-              element={<Dashboard />}
-            />
+            <Route path="/dashboard" element={<Dashboard />} />
 
-            {/* ANALYTICS PAGE */}
+            <Route path="/analytics" element={<Dashboard />} />
 
-            <Route
-              path="/analytics"
-              element={<Dashboard />}
-            />
+            <Route path="/tasks" element={<TaskManager />} />
 
-            <Route
-              path="/tasks"
-              element={<TaskManager />}
-            />
+            <Route path="/expiry" element={<ExpiryTracker />} />
 
-            <Route
-              path="/expiry"
-              element={<ExpiryTracker />}
-            />
+            <Route path="/sharing" element={<ResourceSharing />} />
 
-            <Route
-              path="/sharing"
-              element={<ResourceSharing />}
-            />
+            <Route path="/profile" element={<Profile />} />
 
-            <Route
-              path="/profile"
-              element={<Profile />}
-            />
-
-            <Route
-              path="/notifications"
-              element={<Notifications />}
-            />
+            <Route path="/notifications" element={<Notifications />} />
 
           </Route>
 
         </Route>
-
-        {/* UNKNOWN URL */}
 
         <Route
           path="*"
@@ -170,9 +113,7 @@ function App() {
       </Routes>
 
     </ErrorBoundary>
-
   );
-
 }
 
 export default App;

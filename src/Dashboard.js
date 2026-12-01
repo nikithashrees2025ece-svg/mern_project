@@ -8,10 +8,7 @@ import {
   initializeUserProfile
 } from './Profile.js';
 
-import {
-  Notifications,
-  initializeNotifications
-} from './Notifications.js';
+import { addNotification } from './Notifications.js';
 
 import { Navbar, initializeNavbar } from './components/Navbar.js';
 import { Sidebar } from './components/Sidebar.js';

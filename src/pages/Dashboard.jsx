@@ -1,20 +1,69 @@
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { RecentActivity } from '../Activity.js';
+import API from '../api';
 
 // ======================================
 // LIFELOOP DASHBOARD
 // ======================================
 
 function Dashboard() {
-
   const navigate = useNavigate();
   const location = useLocation();
 
+  const [products, setProducts] = useState([]);
+  const [resources, setResources] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  // Fetch dashboard data from MongoDB
+  useEffect(() => {
+    async function fetchDashboardData() {
+      try {
+        setLoading(true);
+        setError('');
+
+        const [productResponse, taskResponse, resourceResponse] =
+          await Promise.all([
+            API.get('/products'),
+            API.get('/tasks'),
+            API.get('/resources')
+          ]);
+
+        setProducts(
+          Array.isArray(productResponse.data)
+            ? productResponse.data
+            : []
+        );
+
+        setTasks(
+          Array.isArray(taskResponse.data)
+            ? taskResponse.data
+            : []
+        );
+
+        setResources(
+          Array.isArray(resourceResponse.data)
+            ? resourceResponse.data
+            : []
+        );
+      } catch (err) {
+        console.error('Dashboard data loading error:', err);
+        setError(
+          'Unable to load dashboard data. Please check whether the backend server is running.'
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchDashboardData();
+  }, []);
+
   // Scroll to Analytics when Analytics route opens
   useEffect(() => {
-
     if (location.pathname !== '/analytics') {
       return;
     }
@@ -27,49 +76,53 @@ function Dashboard() {
     }, 300);
 
     return () => clearTimeout(timer);
-
   }, [location.pathname]);
 
-  // Read saved data safely
-  function getSavedData(key) {
-    try {
-      return JSON.parse(localStorage.getItem(key) || '[]');
-    } catch {
-      return [];
-    }
-  }
-
-  const products = getSavedData('lifeloopProducts');
-  const resources = getSavedData('lifeloopResources');
-  const tasks = getSavedData('lifeloopTasks');
-
+  // ======================================
   // TASK STATISTICS
+  // ======================================
+
   const totalTasks = tasks.length;
 
   const completedTasks = tasks.filter(
-    task => task.completed
+    task => task.completed === true
   ).length;
 
   const pendingTasks = totalTasks - completedTasks;
 
-  // EXPIRY STATISTICS
+  const completionRate = totalTasks > 0
+    ? Math.round((completedTasks / totalTasks) * 100)
+    : 0;
+
+  // ======================================
+  // PRODUCT EXPIRY STATISTICS
+  // ======================================
+
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
+  function getExpiryDate(product) {
+    if (!product.expiryDate) return null;
+
+    const expiry = new Date(product.expiryDate);
+
+    if (isNaN(expiry.getTime())) return null;
+
+    expiry.setHours(0, 0, 0, 0);
+
+    return expiry;
+  }
+
   const expiredProducts = products.filter(product => {
-    if (!product.expiryDate) return false;
+    const expiry = getExpiryDate(product);
 
-    const expiry = new Date(product.expiryDate + 'T00:00:00');
-
-    return !isNaN(expiry.getTime()) && expiry < today;
+    return expiry && expiry < today;
   }).length;
 
   const expiringSoon = products.filter(product => {
-    if (!product.expiryDate) return false;
+    const expiry = getExpiryDate(product);
 
-    const expiry = new Date(product.expiryDate + 'T00:00:00');
-
-    if (isNaN(expiry.getTime())) return false;
+    if (!expiry) return false;
 
     const days = Math.ceil(
       (expiry - today) / (1000 * 60 * 60 * 24)
@@ -78,16 +131,14 @@ function Dashboard() {
     return days >= 0 && days <= 7;
   }).length;
 
-  // TASK COMPLETION
-  const completionRate = totalTasks > 0
-    ? Math.round((completedTasks / totalTasks) * 100)
-    : 0;
-
-  // ANALYTICS CALCULATIONS
   const safeProducts = Math.max(
     products.length - expiredProducts - expiringSoon,
     0
   );
+
+  // ======================================
+  // RESOURCE STATISTICS
+  // ======================================
 
   const claimedResources = resources.filter(resource => {
     const status = String(resource.status || '').toLowerCase();
@@ -95,10 +146,15 @@ function Dashboard() {
     return status === 'claimed' || resource.claimed === true;
   }).length;
 
-  const availableResources = Math.max(
-    resources.length - claimedResources,
-    0
-  );
+  const availableResources = resources.filter(resource => {
+    const status = String(resource.status || '').toLowerCase();
+
+    return status !== 'claimed' && resource.claimed !== true;
+  }).length;
+
+  // ======================================
+  // ANALYTICS CALCULATIONS
+  // ======================================
 
   function getPercentage(value, total) {
     return total > 0
@@ -121,7 +177,10 @@ function Dashboard() {
     products.length
   );
 
+  // ======================================
   // DASHBOARD STATISTICS
+  // ======================================
+
   const statistics = [
     {
       title: 'Total Products',
@@ -162,7 +221,6 @@ function Dashboard() {
   // ======================================
 
   return (
-
     <div className="w-full max-w-7xl mx-auto">
 
       {/* SYSTEM STATUS */}
@@ -174,11 +232,9 @@ function Dashboard() {
         <div className="flex flex-wrap justify-between items-center gap-4">
 
           <div className="flex items-center gap-4">
-
             <span className="text-3xl">🌱</span>
 
             <div>
-
               <h2 className="text-lg font-bold">
                 LifeLoop System Status
               </h2>
@@ -186,19 +242,13 @@ function Dashboard() {
               <p className="text-xs md:text-sm mt-1">
                 Version 1.0.0 | development environment
               </p>
-
             </div>
-
           </div>
 
           <div className="flex items-center gap-2 font-semibold text-sm">
-
             <span className="w-2.5 h-2.5 bg-green-300 rounded-full"></span>
-
             System Operational
-
             <span className="ml-1 text-lg">✓</span>
-
           </div>
 
         </div>
@@ -206,13 +256,11 @@ function Dashboard() {
         <p className="mt-3 text-sm">
           ♻️ Keep track of your products and help reduce waste!
         </p>
-
       </div>
 
       {/* WELCOME SECTION */}
 
       <div className="mb-7">
-
         <h1 className="text-2xl md:text-3xl font-bold text-green-900">
           Welcome to LifeLoop! 🌱
         </h1>
@@ -221,8 +269,21 @@ function Dashboard() {
           Manage your products, track expiry dates and share
           resources with your community.
         </p>
-
       </div>
+
+      {/* LOADING AND ERROR MESSAGES */}
+
+      {loading && (
+        <div className="bg-blue-50 text-blue-700 rounded-xl p-4 mb-6">
+          Loading dashboard data from MongoDB...
+        </div>
+      )}
+
+      {error && (
+        <div className="bg-red-50 text-red-700 rounded-xl p-4 mb-6">
+          {error}
+        </div>
+      )}
 
       {/* PRODUCT AND RESOURCE STATISTICS */}
 
@@ -230,7 +291,6 @@ function Dashboard() {
                       xl:grid-cols-4 gap-4 mb-8">
 
         {statistics.map(item => (
-
           <div
             key={item.title}
             className={`bg-white rounded-2xl shadow-md
@@ -239,11 +299,9 @@ function Dashboard() {
                         hover:-translate-y-1
                         transition duration-200`}
           >
-
             <div className="flex justify-between items-center gap-2">
 
               <div>
-
                 <p className="text-gray-500 text-sm font-medium">
                   {item.title}
                 </p>
@@ -255,7 +313,6 @@ function Dashboard() {
                 <p className="text-gray-500 text-xs mt-2">
                   {item.description}
                 </p>
-
               </div>
 
               <span className="text-3xl">
@@ -263,9 +320,7 @@ function Dashboard() {
               </span>
 
             </div>
-
           </div>
-
         ))}
 
       </div>
@@ -277,7 +332,6 @@ function Dashboard() {
 
         <div className="bg-white rounded-2xl shadow-md
                         border-l-4 border-blue-500 p-5">
-
           <p className="text-gray-500 text-sm">
             Total Tasks
           </p>
@@ -285,12 +339,10 @@ function Dashboard() {
           <h2 className="text-3xl font-bold text-blue-700 mt-3">
             {totalTasks}
           </h2>
-
         </div>
 
         <div className="bg-white rounded-2xl shadow-md
                         border-l-4 border-green-500 p-5">
-
           <p className="text-gray-500 text-sm">
             Completed Tasks
           </p>
@@ -298,12 +350,10 @@ function Dashboard() {
           <h2 className="text-3xl font-bold text-green-700 mt-3">
             {completedTasks}
           </h2>
-
         </div>
 
         <div className="bg-white rounded-2xl shadow-md
                         border-l-4 border-orange-500 p-5">
-
           <p className="text-gray-500 text-sm">
             Pending Tasks
           </p>
@@ -311,19 +361,15 @@ function Dashboard() {
           <h2 className="text-3xl font-bold text-orange-600 mt-3">
             {pendingTasks}
           </h2>
-
         </div>
 
       </div>
 
-      {/* ======================================
-          DASHBOARD ANALYTICS
-      ====================================== */}
+      {/* DASHBOARD ANALYTICS */}
 
       <section id="analytics" className="mb-8 scroll-mt-24">
 
         <div className="mb-5">
-
           <h2 className="text-xl md:text-2xl font-bold text-green-900">
             Dashboard Analytics 📊
           </h2>
@@ -331,7 +377,6 @@ function Dashboard() {
           <p className="text-gray-500 text-sm mt-2">
             Monitor your sustainability activities and progress.
           </p>
-
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -455,7 +500,6 @@ function Dashboard() {
                   </span>
 
                 </div>
-
               </div>
 
               <div className="space-y-4 w-full sm:w-auto">
@@ -530,7 +574,6 @@ function Dashboard() {
                   />
 
                 </div>
-
               </div>
 
               <div className="bg-purple-50 rounded-xl p-4">
@@ -556,7 +599,6 @@ function Dashboard() {
                   />
 
                 </div>
-
               </div>
 
             </div>
@@ -575,8 +617,7 @@ function Dashboard() {
 
       {/* QUICK ACTIONS */}
 
-      <div className="bg-white rounded-2xl shadow-md
-                      p-5 mb-8">
+      <div className="bg-white rounded-2xl shadow-md p-5 mb-8">
 
         <h2 className="text-xl font-bold text-green-900 mb-5">
           Quick Actions
@@ -591,7 +632,6 @@ function Dashboard() {
                        hover:bg-green-100 text-left
                        transition hover:-translate-y-1"
           >
-
             <span className="text-3xl">⏰</span>
 
             <h3 className="font-semibold text-green-800 mt-3 text-base">
@@ -601,7 +641,6 @@ function Dashboard() {
             <p className="text-gray-600 text-sm mt-2">
               Add and manage your products.
             </p>
-
           </button>
 
           <button
@@ -610,7 +649,6 @@ function Dashboard() {
                        hover:bg-emerald-100 text-left
                        transition hover:-translate-y-1"
           >
-
             <span className="text-3xl">♻️</span>
 
             <h3 className="font-semibold text-green-800 mt-3 text-base">
@@ -620,7 +658,6 @@ function Dashboard() {
             <p className="text-gray-600 text-sm mt-2">
               Share resources with your community.
             </p>
-
           </button>
 
           <button
@@ -629,7 +666,6 @@ function Dashboard() {
                        hover:bg-blue-100 text-left
                        transition hover:-translate-y-1"
           >
-
             <span className="text-3xl">📝</span>
 
             <h3 className="font-semibold text-blue-800 mt-3 text-base">
@@ -639,7 +675,6 @@ function Dashboard() {
             <p className="text-gray-600 text-sm mt-2">
               Create and complete your daily tasks.
             </p>
-
           </button>
 
         </div>
@@ -701,9 +736,7 @@ function Dashboard() {
       </div>
 
     </div>
-
   );
 }
-
 
 export default Dashboard;

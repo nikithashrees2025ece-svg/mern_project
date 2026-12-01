@@ -1,18 +1,17 @@
 
 import { useEffect, useState } from 'react';
-
-function getSavedProfile() {
-  try {
-    return JSON.parse(
-      localStorage.getItem('lifeloopProfile') || '{}'
-    );
-  } catch {
-    return {};
-  }
-}
+import API from '../api';
 
 function Profile() {
-  const [profile, setProfile] = useState(getSavedProfile);
+  const [profile, setProfile] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    location: ''
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(
     () => localStorage.getItem('lifeloopNotifications') !== 'false'
@@ -21,11 +20,36 @@ function Profile() {
   const [profileMessage, setProfileMessage] = useState('');
   const [settingsMessage, setSettingsMessage] = useState('');
 
+  // Fetch profile from MongoDB
+  useEffect(() => {
+    async function fetchProfile() {
+      try {
+        const response = await API.get('/profile');
+
+        if (response.data && response.data.name) {
+          setProfile({
+            name: response.data.name || '',
+            email: response.data.email || '',
+            phone: response.data.phone || '',
+            location: response.data.location || ''
+          });
+        }
+      } catch (error) {
+        console.error('Error fetching profile:', error);
+        setProfileMessage('Unable to load profile. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchProfile();
+  }, []);
+
   // Update profile fields
   function handleChange(event) {
     const { name, value } = event.target;
 
-    setProfile((previousProfile) => ({
+    setProfile(previousProfile => ({
       ...previousProfile,
       [name]: value
     }));
@@ -33,8 +57,8 @@ function Profile() {
     setProfileMessage('');
   }
 
-  // Save profile
-  function handleSubmit(event) {
+  // Save profile to MongoDB
+  async function handleSubmit(event) {
     event.preventDefault();
 
     const updatedProfile = {
@@ -44,13 +68,35 @@ function Profile() {
       location: (profile.location || '').trim()
     };
 
-    localStorage.setItem(
-      'lifeloopProfile',
-      JSON.stringify(updatedProfile)
-    );
+    if (!updatedProfile.name || !updatedProfile.email) {
+      setProfileMessage('Name and email are required.');
+      return;
+    }
 
-    setProfile(updatedProfile);
-    setProfileMessage('Profile updated successfully!');
+    try {
+      setSaving(true);
+      setProfileMessage('');
+
+      const response = await API.put('/profile', updatedProfile);
+
+      setProfile({
+        name: response.data.name || '',
+        email: response.data.email || '',
+        phone: response.data.phone || '',
+        location: response.data.location || ''
+      });
+
+      setProfileMessage('Profile updated successfully!');
+    } catch (error) {
+      console.error('Error saving profile:', error);
+
+      setProfileMessage(
+        error.response?.data?.message ||
+        'Unable to save profile. Please try again.'
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   // Update notification setting
@@ -107,96 +153,105 @@ function Profile() {
 
         </div>
 
-        {/* PROFILE FORM */}
-        <form onSubmit={handleSubmit} className="space-y-5">
+        {loading ? (
+          <p className="text-blue-600 font-medium">
+            Loading profile from MongoDB...
+          </p>
+        ) : (
 
-          {/* FULL NAME */}
-          <div>
-            <label className="block font-semibold mb-2 text-gray-700">
-              Full Name
-            </label>
+          /* PROFILE FORM */
+          <form onSubmit={handleSubmit} className="space-y-5">
 
-            <input
-              type="text"
-              name="name"
-              value={profile.name || ''}
-              onChange={handleChange}
-              maxLength="100"
-              required
-              placeholder="Enter your full name"
-              className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-green-500"
-            />
-          </div>
+            {/* FULL NAME */}
+            <div>
+              <label className="block font-semibold mb-2 text-gray-700">
+                Full Name
+              </label>
 
-          {/* EMAIL */}
-          <div>
-            <label className="block font-semibold mb-2 text-gray-700">
-              Email Address
-            </label>
+              <input
+                type="text"
+                name="name"
+                value={profile.name}
+                onChange={handleChange}
+                maxLength="100"
+                required
+                placeholder="Enter your full name"
+                className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-green-500"
+              />
+            </div>
 
-            <input
-              type="email"
-              name="email"
-              value={profile.email || ''}
-              onChange={handleChange}
-              maxLength="150"
-              required
-              placeholder="Enter your email"
-              className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-green-500"
-            />
-          </div>
+            {/* EMAIL */}
+            <div>
+              <label className="block font-semibold mb-2 text-gray-700">
+                Email Address
+              </label>
 
-          {/* PHONE */}
-          <div>
-            <label className="block font-semibold mb-2 text-gray-700">
-              Phone Number
-            </label>
+              <input
+                type="email"
+                name="email"
+                value={profile.email}
+                onChange={handleChange}
+                maxLength="150"
+                required
+                placeholder="Enter your email"
+                className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-green-500"
+              />
+            </div>
 
-            <input
-              type="tel"
-              name="phone"
-              value={profile.phone || ''}
-              onChange={handleChange}
-              pattern="[0-9]{10}"
-              maxLength="10"
-              placeholder="Enter 10-digit phone number"
-              className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-green-500"
-            />
-          </div>
+            {/* PHONE */}
+            <div>
+              <label className="block font-semibold mb-2 text-gray-700">
+                Phone Number
+              </label>
 
-          {/* LOCATION */}
-          <div>
-            <label className="block font-semibold mb-2 text-gray-700">
-              Location
-            </label>
+              <input
+                type="tel"
+                name="phone"
+                value={profile.phone}
+                onChange={handleChange}
+                pattern="[0-9]{10}"
+                maxLength="10"
+                placeholder="Enter 10-digit phone number"
+                className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-green-500"
+              />
+            </div>
 
-            <input
-              type="text"
-              name="location"
-              value={profile.location || ''}
-              onChange={handleChange}
-              maxLength="150"
-              placeholder="Enter your location"
-              className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-green-500"
-            />
-          </div>
+            {/* LOCATION */}
+            <div>
+              <label className="block font-semibold mb-2 text-gray-700">
+                Location
+              </label>
 
-          {/* SAVE BUTTON */}
-          <button
-            type="submit"
-            className="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg font-semibold transition"
-          >
-            Save Profile
-          </button>
+              <input
+                type="text"
+                name="location"
+                value={profile.location}
+                onChange={handleChange}
+                maxLength="150"
+                placeholder="Enter your location"
+                className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-green-500"
+              />
+            </div>
 
-          {/* SUCCESS MESSAGE */}
-          {profileMessage && (
-            <p className="text-green-600 font-semibold">
-              {profileMessage}
-            </p>
-          )}
+            {/* SAVE BUTTON */}
+            <button
+              type="submit"
+              disabled={saving}
+              className="bg-green-600 hover:bg-green-700 disabled:bg-green-400 text-white px-6 py-3 rounded-lg font-semibold transition"
+            >
+              {saving ? 'Saving...' : 'Save Profile'}
+            </button>
 
-        </form>
+            {/* SUCCESS / ERROR MESSAGE */}
+            {profileMessage && (
+              <p className="text-green-600 font-semibold">
+                {profileMessage}
+              </p>
+            )}
+
+          </form>
+        )}
+
       </div>
 
       {/* ACCOUNT SETTINGS */}

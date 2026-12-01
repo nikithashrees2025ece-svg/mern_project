@@ -1,8 +1,45 @@
 
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import API from '../api';
 
 function Navbar({ onMenuClick }) {
   const navigate = useNavigate();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // Fetch unread notifications from MongoDB
+  useEffect(() => {
+    let isMounted = true;
+
+    async function fetchUnreadCount() {
+      try {
+        const response = await API.get('/notifications');
+
+        if (isMounted) {
+          const unread = response.data.filter(
+            notification => !notification.read
+          ).length;
+
+          setUnreadCount(unread);
+        }
+      } catch (error) {
+        console.error(
+          'Error fetching notification count:',
+          error.response?.data || error.message
+        );
+      }
+    }
+
+    fetchUnreadCount();
+
+    // Refresh count every 10 seconds
+    const interval = setInterval(fetchUnreadCount, 10000);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, []);
 
   function handleLogout() {
     const confirmLogout = window.confirm(
@@ -10,11 +47,11 @@ function Navbar({ onMenuClick }) {
     );
 
     if (confirmLogout) {
-      // Clear login session
       localStorage.removeItem('isLoggedIn');
       localStorage.removeItem('userEmail');
+      localStorage.removeItem('token');
+      localStorage.removeItem('userName');
 
-      // Return to Login page
       navigate('/login', { replace: true });
     }
   }
@@ -64,14 +101,17 @@ function Navbar({ onMenuClick }) {
                      flex items-center justify-center text-2xl
                      hover:bg-green-100 transition"
           title="Notifications"
+          aria-label={`${unreadCount} unread notifications`}
         >
           🔔
 
-          <span className="absolute -top-1 -right-1 w-7 h-7
-                           rounded-full bg-red-500 text-white
-                           text-sm font-bold flex items-center justify-center">
-            3
-          </span>
+          {unreadCount > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-7 h-7 px-1
+                             rounded-full bg-red-500 text-white
+                             text-sm font-bold flex items-center justify-center">
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
         </button>
 
         <Link to="/profile" className="flex items-center gap-3">

@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import API from '../api';
 
 function Login() {
   const navigate = useNavigate();
@@ -13,16 +14,18 @@ function Login() {
   const [rememberMe, setRememberMe] = useState(
     Boolean(localStorage.getItem('rememberedEmail'))
   );
+
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState('error');
+  const [loading, setLoading] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
-    const cleanEmail = email.trim();
+    const cleanEmail = email.trim().toLowerCase();
 
-    if (!cleanEmail || !password.trim()) {
+    if (!cleanEmail || !password) {
       setMessage('Please enter your email and password.');
       setMessageType('error');
       return;
@@ -42,22 +45,51 @@ function Login() {
       return;
     }
 
-    if (rememberMe) {
-      localStorage.setItem('rememberedEmail', cleanEmail);
-    } else {
-      localStorage.removeItem('rememberedEmail');
+    try {
+      setLoading(true);
+      setMessage('');
+
+      // Send login details to backend
+      const response = await API.post('/auth/login', {
+        email: cleanEmail,
+        password
+      });
+
+      const { token, user } = response.data;
+
+      // Store authentication token
+      localStorage.setItem('token', token);
+
+      // Store login information
+      localStorage.setItem('isLoggedIn', 'true');
+      localStorage.setItem('userEmail', user.email);
+      localStorage.setItem('userName', user.name);
+
+      // Remember email if selected
+      if (rememberMe) {
+        localStorage.setItem('rememberedEmail', cleanEmail);
+      } else {
+        localStorage.removeItem('rememberedEmail');
+      }
+
+      setMessage('Login successful! Redirecting to Dashboard...');
+      setMessageType('success');
+
+      setTimeout(() => {
+        navigate('/dashboard', { replace: true });
+      }, 1000);
+
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message ||
+        'Login failed. Please check your backend connection.'
+      );
+
+      setMessageType('error');
+
+    } finally {
+      setLoading(false);
     }
-
-    // Save frontend login status
-    localStorage.setItem('isLoggedIn', 'true');
-    localStorage.setItem('userEmail', cleanEmail);
-
-    setMessage('Login successful! Redirecting to Dashboard...');
-    setMessageType('success');
-
-    setTimeout(() => {
-      navigate('/dashboard', { replace: true });
-    }, 1000);
   }
 
   function handleForgotPassword() {
@@ -74,6 +106,7 @@ function Login() {
                       border border-green-100">
 
         {/* LOGO */}
+
         <div className="text-center mb-8">
 
           <div className="text-5xl mb-3">
@@ -91,6 +124,7 @@ function Login() {
         </div>
 
         {/* HEADING */}
+
         <div className="mb-7 text-center">
 
           <h2 className="text-3xl font-bold text-gray-800">
@@ -104,9 +138,11 @@ function Login() {
         </div>
 
         {/* LOGIN FORM */}
+
         <form onSubmit={handleSubmit} className="space-y-5">
 
           {/* EMAIL */}
+
           <div>
 
             <label className="block text-gray-700 font-semibold mb-2">
@@ -129,6 +165,7 @@ function Login() {
           </div>
 
           {/* PASSWORD */}
+
           <div>
 
             <label className="block text-gray-700 font-semibold mb-2">
@@ -166,6 +203,7 @@ function Login() {
           </div>
 
           {/* REMEMBER ME */}
+
           <div className="flex justify-between items-center text-sm">
 
             <label className="flex items-center gap-2 text-gray-600">
@@ -192,7 +230,9 @@ function Login() {
           </div>
 
           {/* MESSAGE */}
+
           {message && (
+
             <p
               role="status"
               aria-live="polite"
@@ -204,25 +244,42 @@ function Login() {
             >
               {message}
             </p>
+
           )}
 
           {/* LOGIN BUTTON */}
+
           <button
             type="submit"
+            disabled={loading}
             className="w-full bg-gradient-to-r
                        from-green-600 to-emerald-500
                        hover:from-green-700 hover:to-emerald-600
                        text-white font-bold p-3 rounded-xl
                        shadow-lg transition duration-300
-                       hover:-translate-y-1"
+                       hover:-translate-y-1
+                       disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            Login →
+            {loading ? 'Logging in...' : 'Login →'}
           </button>
 
         </form>
 
+        {/* SIGNUP LINK */}
+
+        <p className="text-center text-gray-600 mt-5 text-sm">
+          Don't have an account?{' '}
+          <Link
+            to="/signup"
+            className="text-emerald-700 font-bold hover:underline"
+          >
+            Create Account
+          </Link>
+        </p>
+
         {/* BACK TO HOME */}
-        <p className="text-center text-gray-600 mt-7 text-sm">
+
+        <p className="text-center text-gray-600 mt-5 text-sm">
           <Link
             to="/"
             className="text-emerald-700 font-bold hover:underline"
@@ -232,6 +289,7 @@ function Login() {
         </p>
 
         {/* FOOTER */}
+
         <p className="text-center text-xs text-gray-400 mt-6">
           Together for a greener tomorrow 🌱
         </p>

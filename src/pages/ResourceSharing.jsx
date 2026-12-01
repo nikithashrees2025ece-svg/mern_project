@@ -2,18 +2,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { addActivity } from '../Activity.js';
 import { addNotification } from '../Notifications.js';
-
-// Read saved resources safely
-function getSavedResources() {
-  try {
-    return JSON.parse(localStorage.getItem('lifeloopResources') || '[]');
-  } catch {
-    return [];
-  }
-}
+import API from '../api';
 
 function ResourceSharing() {
-  const [resources, setResources] = useState(getSavedResources);
+  const [resources, setResources] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   const [form, setForm] = useState({
     name: '',
@@ -27,13 +20,23 @@ function ResourceSharing() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  // Save resources whenever they change
+  // Fetch resources from MongoDB
   useEffect(() => {
-    localStorage.setItem(
-      'lifeloopResources',
-      JSON.stringify(resources)
-    );
-  }, [resources]);
+    fetchResources();
+  }, []);
+
+  async function fetchResources() {
+    try {
+      setLoading(true);
+      const response = await API.get('/resources');
+      setResources(response.data);
+    } catch (error) {
+      console.error('Error fetching resources:', error);
+      alert('Unable to load resources from the server.');
+    } finally {
+      setLoading(false);
+    }
+  }
 
   // Calculate resource statistics
   const statistics = useMemo(() => {
@@ -91,7 +94,7 @@ function ResourceSharing() {
   }
 
   // Add a resource
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     const name = form.name.trim();
@@ -101,6 +104,11 @@ function ResourceSharing() {
 
     if (!name) {
       alert('Please enter a resource name.');
+      return;
+    }
+
+    if (!description) {
+      alert('Please enter a description.');
       return;
     }
 
@@ -118,73 +126,97 @@ function ResourceSharing() {
       return;
     }
 
-    const newResource = {
-      id: Date.now(),
-      name,
-      category: form.category,
-      description,
-      quantity,
-      contact,
-      status: 'Available'
-    };
+    try {
+      const response = await API.post('/resources', {
+        name,
+        category: form.category,
+        description,
+        quantity,
+        contact,
+        status: 'Available'
+      });
 
-    setResources((previousResources) => [
-      ...previousResources,
-      newResource
-    ]);
+      setResources((previousResources) => [
+        ...previousResources,
+        response.data
+      ]);
 
-    addActivity(`Shared resource: ${name}`, 'resource');
+      addActivity(`Shared resource: ${name}`, 'resource');
+      addNotification(`New resource shared: ${name}`, 'resource');
 
-    addNotification(`New resource shared: ${name}`, 'resource');
+      setForm({
+        name: '',
+        category: 'Books',
+        description: '',
+        quantity: '1',
+        contact: ''
+      });
 
-    setForm({
-      name: '',
-      category: 'Books',
-      description: '',
-      quantity: '1',
-      contact: ''
-    });
-  }
-
-  // Mark resource as claimed or available
-  function handleToggle(resource) {
-    const updatedStatus =
-      resource.status === 'Available' ? 'Claimed' : 'Available';
-
-    setResources((previousResources) =>
-      previousResources.map((item) =>
-        String(item.id) === String(resource.id)
-          ? { ...item, status: updatedStatus }
-          : item
-      )
-    );
-
-    if (updatedStatus === 'Claimed') {
-      addActivity(`Resource claimed: ${resource.name}`, 'resource');
-
-      addNotification(`Resource claimed: ${resource.name}`, 'resource');
+      alert('Resource shared successfully!');
+    } catch (error) {
+      console.error('Error adding resource:', error);
+      alert('Unable to share resource. Please try again.');
     }
   }
 
-  // Delete resource
-  function handleDelete(resource) {
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this resource?'
-    );
+  // Mark resource as claimed or available
+  async function handleToggle(resource) {
+    const updatedStatus =
+      resource.status === 'Available' ? 'Claimed' : 'Available';
 
-    if (!confirmed) return;
+    try {
+      const response = await API.put(
+        `/resources/${resource._id}`,
+        {
+          ...resource,
+          status: updatedStatus
+        }
+      );
+
+      setResources((previousResources) =>
+        previousResources.map((item) =>
+          item._id === resource._id ? response.data : item
+        )
+      );
+
+      if (updatedStatus === 'Claimed') {
+        addActivity(`Resource claimed: ${resource.name}`, 'resource');
+        addNotification(`Resource claimed: ${resource.name}`, 'resource');
+      }
+    } catch (error) {
+      console.error('Error updating resource status:', error);
+      alert('Unable to update resource status.');
+    }
+  }
+
+  // Delete resource (MongoDB integration will be added next)
+  // Delete resource
+async function handleDelete(resource) {
+  const confirmed = window.confirm(
+    'Are you sure you want to delete this resource?'
+  );
+
+  if (!confirmed) return;
+
+  try {
+    await API.delete(`/resources/${resource._id}`);
 
     setResources((previousResources) =>
       previousResources.filter(
-        (item) => String(item.id) !== String(resource.id)
+        (item) => item._id !== resource._id
       )
     );
 
     addActivity(`Deleted resource: ${resource.name}`, 'resource');
-  }
 
+    alert('Resource deleted successfully!');
+  } catch (error) {
+    console.error('Error deleting resource:', error);
+    alert('Unable to delete resource. Please try again.');
+  }
+}
   // Edit resource
-  function handleEdit(resource) {
+  async function handleEdit(resource) {
     const updatedName = prompt(
       'Enter resource name:',
       resource.name
@@ -234,21 +266,34 @@ function ResourceSharing() {
       return;
     }
 
-    setResources((previousResources) =>
-      previousResources.map((item) =>
-        String(item.id) === String(resource.id)
-          ? {
-              ...item,
-              name: updatedName.trim(),
-              description: updatedDescription.trim(),
-              quantity,
-              contact: updatedContact.trim()
-            }
-          : item
-      )
-    );
+    try {
+      const updatedResource = {
+        name: updatedName.trim(),
+        category: resource.category,
+        description: updatedDescription.trim(),
+        quantity,
+        contact: updatedContact.trim(),
+        status: resource.status
+      };
 
-    addActivity(`Updated resource: ${updatedName.trim()}`, 'resource');
+      const response = await API.put(
+        `/resources/${resource._id}`,
+        updatedResource
+      );
+
+      setResources((previousResources) =>
+        previousResources.map((item) =>
+          item._id === resource._id ? response.data : item
+        )
+      );
+
+      addActivity(`Updated resource: ${updatedName.trim()}`, 'resource');
+
+      alert('Resource updated successfully!');
+    } catch (error) {
+      console.error('Error updating resource:', error);
+      alert('Unable to update resource. Please try again.');
+    }
   }
 
   return (
@@ -353,6 +398,7 @@ function ResourceSharing() {
               rows="3"
               maxLength="300"
               placeholder="Describe the resource you want to share..."
+              required
               className="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-green-500 outline-none resize-y"
             />
           </div>
@@ -470,7 +516,11 @@ function ResourceSharing() {
         {/* RESOURCE CARDS */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 min-w-0">
 
-          {filteredResources.length === 0 ? (
+          {loading ? (
+            <div className="col-span-full text-center py-10 text-gray-500">
+              Loading resources...
+            </div>
+          ) : filteredResources.length === 0 ? (
             <div className="col-span-full text-center py-10 sm:py-12 text-gray-500">
               <div className="text-5xl mb-3">♻️</div>
               <p className="font-bold">No resources found!</p>
@@ -481,7 +531,7 @@ function ResourceSharing() {
           ) : (
             filteredResources.map((item) => (
               <div
-                key={item.id}
+                key={item._id || item.id}
                 className="bg-gray-50 border border-gray-200 rounded-xl p-4 sm:p-5 shadow-sm hover:shadow-lg transition min-w-0 flex flex-col"
               >
 
