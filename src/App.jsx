@@ -25,14 +25,12 @@ import Notifications from './pages/Notifications.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
 function ProtectedRoute() {
-  const isLoggedIn =
-    localStorage.getItem('isLoggedIn') === 'true';
+  const token = localStorage.getItem('token');
 
-  return isLoggedIn
+  return token
     ? <Outlet />
     : <Navigate to="/login" replace />;
 }
-
 function AppLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 

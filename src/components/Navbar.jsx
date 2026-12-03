@@ -7,11 +7,16 @@ function Navbar({ onMenuClick }) {
   const navigate = useNavigate();
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // Fetch unread notifications from MongoDB
   useEffect(() => {
     let isMounted = true;
 
     async function fetchUnreadCount() {
+      // Do not fetch notifications without a token
+      if (!localStorage.getItem('token')) {
+        setUnreadCount(0);
+        return;
+      }
+
       try {
         const response = await API.get('/notifications');
 
@@ -32,7 +37,6 @@ function Navbar({ onMenuClick }) {
 
     fetchUnreadCount();
 
-    // Refresh count every 10 seconds
     const interval = setInterval(fetchUnreadCount, 10000);
 
     return () => {
@@ -47,10 +51,13 @@ function Navbar({ onMenuClick }) {
     );
 
     if (confirmLogout) {
+      localStorage.removeItem('token');
       localStorage.removeItem('isLoggedIn');
       localStorage.removeItem('userEmail');
-      localStorage.removeItem('token');
       localStorage.removeItem('userName');
+      localStorage.removeItem('rememberedEmail');
+
+      setUnreadCount(0);
 
       navigate('/login', { replace: true });
     }
@@ -60,7 +67,6 @@ function Navbar({ onMenuClick }) {
     <header className="sticky top-0 z-50 w-full bg-white shadow-md
                        px-4 md:px-8 py-4 flex items-center justify-between">
 
-      {/* LEFT SECTION */}
       <div className="flex items-center gap-4">
 
         <button
@@ -72,7 +78,6 @@ function Navbar({ onMenuClick }) {
         </button>
 
         <Link to="/dashboard" className="flex items-center gap-4">
-
           <div className="w-14 h-14 rounded-2xl bg-green-100
                           flex items-center justify-center text-3xl">
             ♻️
@@ -87,12 +92,10 @@ function Navbar({ onMenuClick }) {
               Smart Living, Less Waste
             </p>
           </div>
-
         </Link>
 
       </div>
 
-      {/* RIGHT SECTION */}
       <div className="flex items-center gap-3 md:gap-7">
 
         <button
@@ -115,7 +118,6 @@ function Navbar({ onMenuClick }) {
         </button>
 
         <Link to="/profile" className="flex items-center gap-3">
-
           <div className="w-12 h-12 rounded-full bg-emerald-500
                           text-white flex items-center justify-center
                           text-xl font-bold">
@@ -126,7 +128,6 @@ function Navbar({ onMenuClick }) {
             <p className="font-bold text-gray-800">User</p>
             <p className="text-sm text-gray-500">LifeLoop Member</p>
           </div>
-
         </Link>
 
         <button
