@@ -569,35 +569,41 @@ async function handleDelete(resource) {
                   {item.status}
                 </span>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-5">
+                
+{item.isOwner ? (
+  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-5">
+    <button
+      type="button"
+      onClick={() => handleToggle(item)}
+      className="sm:col-span-2 w-full ..."
+    >
+      {item.status === 'Available'
+        ? 'Mark as Claimed'
+        : 'Mark Available'}
+    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleToggle(item)}
-                    className="sm:col-span-2 w-full bg-green-100 hover:bg-green-200 text-green-800 rounded-lg px-3 py-2.5 text-sm font-semibold transition"
-                  >
-                    {item.status === 'Available'
-                      ? 'Mark as Claimed'
-                      : 'Mark Available'}
-                  </button>
+    <button
+      type="button"
+      onClick={() => handleEdit(item)}
+      className="w-full ..."
+    >
+      ✏️ Edit
+    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleEdit(item)}
-                    className="w-full bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg px-3 py-2.5 text-sm font-semibold transition"
-                  >
-                    ✏️ Edit
-                  </button>
+    <button
+      type="button"
+      onClick={() => handleDelete(item)}
+      className="w-full ..."
+    >
+      🗑️ Delete
+    </button>
+  </div>
+) : (
+  <p className="mt-5 text-sm text-gray-500 text-center">
+    Shared by a community member
+  </p>
+)}
 
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(item)}
-                    className="w-full bg-red-100 hover:bg-red-200 text-red-700 rounded-lg px-3 py-2.5 text-sm font-semibold transition"
-                  >
-                    🗑️ Delete
-                  </button>
-
-                </div>
 
               </div>
             ))

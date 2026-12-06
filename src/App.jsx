@@ -16,6 +16,7 @@ import Navbar from './components/Navbar.jsx';
 import Sidebar from './components/Sidebar.jsx';
 
 import Dashboard from './pages/Dashboard.jsx';
+import Analytics from './pages/Analytics.jsx';
 import TaskManager from './pages/TaskManager.jsx';
 import ExpiryTracker from './pages/ExpiryTracker.jsx';
 import ResourceSharing from './pages/ResourceSharing.jsx';
@@ -87,8 +88,7 @@ function App() {
 
             <Route path="/dashboard" element={<Dashboard />} />
 
-            <Route path="/analytics" element={<Dashboard />} />
-
+            <Route path="/analytics" element={<Analytics />} />
             <Route path="/tasks" element={<TaskManager />} />
 
             <Route path="/expiry" element={<ExpiryTracker />} />

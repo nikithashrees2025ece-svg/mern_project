@@ -1,10 +1,12 @@
 
 const Profile = require('../models/Profile');
 
-// Get profile
+// Get the logged-in user's profile
 const getProfile = async (req, res) => {
     try {
-        const profile = await Profile.findOne();
+        const profile = await Profile.findOne({
+            user: req.user.id
+        });
 
         res.status(200).json(profile || {});
     } catch (error) {
@@ -15,7 +17,7 @@ const getProfile = async (req, res) => {
     }
 };
 
-// Create or update profile
+// Create or update the logged-in user's profile
 const saveProfile = async (req, res) => {
     try {
         const { name, email, phone, location } = req.body;
@@ -27,12 +29,13 @@ const saveProfile = async (req, res) => {
         }
 
         const profile = await Profile.findOneAndUpdate(
-            {},
+            { user: req.user.id },
             {
                 name,
                 email,
                 phone: phone || '',
-                location: location || ''
+                location: location || '',
+                user: req.user.id
             },
             {
                 new: true,

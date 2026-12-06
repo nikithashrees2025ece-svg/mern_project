@@ -18,9 +18,53 @@ const signup = async (req, res) => {
             });
         }
 
-        const cleanEmail = email.trim().toLowerCase();
+        // Validate input types
+        if (
+            typeof name !== 'string' ||
+            typeof email !== 'string' ||
+            typeof phone !== 'string' ||
+            typeof password !== 'string'
+        ) {
+            return res.status(400).json({
+                message: 'Invalid input format.'
+            });
+        }
 
-        // Check whether email already exists
+        const cleanName = name.trim();
+        const cleanEmail = email.trim().toLowerCase();
+        const cleanPhone = phone.trim();
+
+        // Validate name
+        if (cleanName.length < 3 || cleanName.length > 60) {
+            return res.status(400).json({
+                message: 'Name must contain 3 to 60 characters.'
+            });
+        }
+
+        // Validate email
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailRegex.test(cleanEmail) || cleanEmail.length > 150) {
+            return res.status(400).json({
+                message: 'Please enter a valid email address.'
+            });
+        }
+
+        // Validate phone
+        if (!/^[0-9]{10}$/.test(cleanPhone)) {
+            return res.status(400).json({
+                message: 'Phone number must contain exactly 10 digits.'
+            });
+        }
+
+        // Validate password
+        if (password.length < 8) {
+            return res.status(400).json({
+                message: 'Password must contain at least 8 characters.'
+            });
+        }
+
+        // Check duplicate email
         const existingUser = await User.findOne({
             email: cleanEmail
         });
@@ -36,13 +80,13 @@ const signup = async (req, res) => {
 
         // Create user
         const user = await User.create({
-            name: name.trim(),
+            name: cleanName,
             email: cleanEmail,
-            phone,
+            phone: cleanPhone,
             password: hashedPassword
         });
 
-        res.status(201).json({
+        return res.status(201).json({
             message: 'Account created successfully!',
             user: {
                 id: user._id,
@@ -53,9 +97,24 @@ const signup = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(500).json({
-            message: 'Signup failed.',
-            error: error.message
+        // Handle duplicate email race condition
+        if (error.code === 11000) {
+            return res.status(409).json({
+                message: 'An account with this email already exists.'
+            });
+        }
+
+        // Handle Mongoose validation errors
+        if (error.name === 'ValidationError') {
+            return res.status(400).json({
+                message: error.message
+            });
+        }
+
+        console.error('Signup Error:', error.message);
+
+        return res.status(500).json({
+            message: 'Signup failed. Please try again.'
         });
     }
 };
@@ -69,15 +128,23 @@ const login = async (req, res) => {
     try {
         const { email, password } = req.body;
 
-        if (!email || !password) {
+        // Validate required fields
+        if (
+            typeof email !== 'string' ||
+            typeof password !== 'string' ||
+            !email.trim() ||
+            !password
+        ) {
             return res.status(400).json({
                 message: 'Please enter email and password.'
             });
         }
 
+        const cleanEmail = email.trim().toLowerCase();
+
         // Find user
         const user = await User.findOne({
-            email: email.trim().toLowerCase()
+            email: cleanEmail
         });
 
         if (!user) {
@@ -98,6 +165,15 @@ const login = async (req, res) => {
             });
         }
 
+        // Check JWT configuration
+        if (!process.env.JWT_SECRET) {
+            console.error('JWT_SECRET is not configured.');
+
+            return res.status(500).json({
+                message: 'Server authentication configuration error.'
+            });
+        }
+
         // Generate JWT token
         const token = jwt.sign(
             { id: user._id },
@@ -105,7 +181,7 @@ const login = async (req, res) => {
             { expiresIn: '1d' }
         );
 
-        res.status(200).json({
+        return res.status(200).json({
             message: 'Login successful!',
             token,
             user: {
@@ -117,12 +193,14 @@ const login = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(500).json({
-            message: 'Login failed.',
-            error: error.message
+        console.error('Login Error:', error.message);
+
+        return res.status(500).json({
+            message: 'Login failed. Please try again.'
         });
     }
 };
+
 
 module.exports = {
     signup,

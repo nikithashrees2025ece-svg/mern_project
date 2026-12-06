@@ -1,31 +1,38 @@
 
 const Product = require('../models/Product');
 
-// Get all products
+// Get products belonging to the logged-in user
 const getProducts = async (req, res) => {
     try {
-        const products = await Product.find();
+        const products = await Product.find({ user: req.user.id });
         res.status(200).json(products);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
 };
 
-// Add a new product
+// Add a product for the logged-in user
 const addProduct = async (req, res) => {
     try {
-        const product = await Product.create(req.body);
+        const product = await Product.create({
+            ...req.body,
+            user: req.user.id
+        });
+
         res.status(201).json(product);
     } catch (error) {
         res.status(400).json({ message: error.message });
     }
 };
 
-// Update a product
+// Update only the logged-in user's product
 const updateProduct = async (req, res) => {
     try {
-        const product = await Product.findByIdAndUpdate(
-            req.params.id,
+        const product = await Product.findOneAndUpdate(
+            {
+                _id: req.params.id,
+                user: req.user.id
+            },
             req.body,
             { new: true, runValidators: true }
         );
@@ -40,10 +47,13 @@ const updateProduct = async (req, res) => {
     }
 };
 
-// Delete a product
+// Delete only the logged-in user's product
 const deleteProduct = async (req, res) => {
     try {
-        const product = await Product.findByIdAndDelete(req.params.id);
+        const product = await Product.findOneAndDelete({
+            _id: req.params.id,
+            user: req.user.id
+        });
 
         if (!product) {
             return res.status(404).json({ message: 'Product not found' });

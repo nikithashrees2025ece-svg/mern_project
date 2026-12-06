@@ -1,10 +1,12 @@
 
 const Notification = require('../models/Notification');
 
-// GET all notifications
+// GET notifications belonging to the logged-in user
 const getNotifications = async (req, res) => {
     try {
-        const notifications = await Notification.find()
+        const notifications = await Notification.find({
+            user: req.user.id
+        })
             .sort({ date: -1 })
             .limit(50);
 
@@ -17,7 +19,7 @@ const getNotifications = async (req, res) => {
     }
 };
 
-// ADD notification
+// ADD notification for the logged-in user
 const addNotification = async (req, res) => {
     try {
         const { message, type } = req.body;
@@ -29,19 +31,25 @@ const addNotification = async (req, res) => {
         }
 
         const notification = await Notification.create({
+            user: req.user.id,
             message,
             type: type || 'general'
         });
 
-        // Keep only the latest 50 notifications
-        const oldNotifications = await Notification.find()
+        // Keep only this user's latest 50 notifications
+        const oldNotifications = await Notification.find({
+            user: req.user.id
+        })
             .sort({ date: -1 })
             .skip(50)
             .select('_id');
 
         if (oldNotifications.length > 0) {
             await Notification.deleteMany({
-                _id: { $in: oldNotifications.map(item => item._id) }
+                user: req.user.id,
+                _id: {
+                    $in: oldNotifications.map(item => item._id)
+                }
             });
         }
 
@@ -54,12 +62,17 @@ const addNotification = async (req, res) => {
     }
 };
 
-// MARK all notifications as read
+// MARK only this user's notifications as read
 const markAllRead = async (req, res) => {
     try {
         await Notification.updateMany(
-            { read: false },
-            { $set: { read: true } }
+            {
+                user: req.user.id,
+                read: false
+            },
+            {
+                $set: { read: true }
+            }
         );
 
         res.status(200).json({
@@ -73,12 +86,13 @@ const markAllRead = async (req, res) => {
     }
 };
 
-// DELETE notification
+// DELETE only this user's notification
 const deleteNotification = async (req, res) => {
     try {
-        const notification = await Notification.findByIdAndDelete(
-            req.params.id
-        );
+        const notification = await Notification.findOneAndDelete({
+            _id: req.params.id,
+            user: req.user.id
+        });
 
         if (!notification) {
             return res.status(404).json({
