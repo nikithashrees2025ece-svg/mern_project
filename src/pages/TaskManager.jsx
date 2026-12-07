@@ -1,8 +1,8 @@
-
 import { useEffect, useMemo, useState } from 'react';
 import { addActivity } from '../Activity.js';
 import { addNotification } from '../Notifications.js';
 import API from '../api';
+import { getSocket } from '../socket';
 
 // Get today's local date
 function getTodayString() {
@@ -44,24 +44,47 @@ function TaskManager() {
     const [currentFilter, setCurrentFilter] = useState('all');
 
     // Fetch tasks from MongoDB
-    useEffect(() => {
-        fetchTasks();
-    }, []);
-
-    async function fetchTasks() {
+    async function fetchTasks(showLoading = true) {
         try {
-            setLoading(true);
+            if (showLoading) {
+                setLoading(true);
+            }
 
             const response = await API.get('/tasks');
-
             setTasks(response.data.map(formatTask));
         } catch (error) {
             console.error('Error fetching tasks:', error);
-            alert('Unable to load tasks from the server.');
+
+            if (showLoading) {
+                alert('Unable to load tasks from the server.');
+            }
         } finally {
-            setLoading(false);
+            if (showLoading) {
+                setLoading(false);
+            }
         }
     }
+
+    // Fetch tasks and listen for real-time updates
+    useEffect(() => {
+        const socket = getSocket();
+
+        const handleTaskChange = () => {
+            fetchTasks(false);
+        };
+
+        if (socket) {
+            socket.on('task:changed', handleTaskChange);
+        }
+
+        fetchTasks();
+
+        return () => {
+            if (socket) {
+                socket.off('task:changed', handleTaskChange);
+            }
+        };
+    }, []);
 
     // Calculate statistics
     const statistics = useMemo(() => {

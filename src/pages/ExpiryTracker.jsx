@@ -1,8 +1,8 @@
-
 import { useEffect, useMemo, useState } from 'react';
 import API from '../api';
 import { addActivity } from '../Activity.js';
 import { addNotification } from '../Notifications.js';
+import { getSocket } from '../socket';
 
 // Get today's date in YYYY-MM-DD format
 function getTodayString() {
@@ -83,25 +83,48 @@ function ExpiryTracker() {
   const [searchText, setSearchText] = useState('');
   const [currentFilter, setCurrentFilter] = useState('all');
 
-  // Save products whenever they change
-  useEffect(() => {
-    fetchProducts();
-}, []);
-
-async function fetchProducts() {
+  // Fetch products from MongoDB
+  async function fetchProducts(showLoading = true) {
     try {
+      if (showLoading) {
         setLoading(true);
+      }
 
-        const response = await API.get('/products');
-
-        setProducts(response.data);
+      const response = await API.get('/products');
+      setProducts(response.data);
     } catch (error) {
-        console.error('Error fetching products:', error);
+      console.error('Error fetching products:', error);
+
+      if (showLoading) {
         alert('Unable to load products from the server.');
+      }
     } finally {
+      if (showLoading) {
         setLoading(false);
+      }
     }
-}
+  }
+
+  // Fetch products and listen for real-time updates
+  useEffect(() => {
+    const socket = getSocket();
+
+    const handleProductChange = () => {
+      fetchProducts(false);
+    };
+
+    if (socket) {
+      socket.on('product:changed', handleProductChange);
+    }
+
+    fetchProducts();
+
+    return () => {
+      if (socket) {
+        socket.off('product:changed', handleProductChange);
+      }
+    };
+  }, []);
 
   // Calculate statistics
   const statistics = useMemo(() => {

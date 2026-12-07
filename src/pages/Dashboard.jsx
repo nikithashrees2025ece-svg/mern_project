@@ -1,8 +1,8 @@
-
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { RecentActivity } from '../Activity.js';
 import API from '../api';
+import { getSocket } from '../socket';
 
 // ======================================
 // LIFELOOP DASHBOARD
@@ -18,11 +18,14 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Fetch dashboard data from MongoDB
+  // Fetch dashboard data from MongoDB and refresh it when socket events arrive
   useEffect(() => {
-    async function fetchDashboardData() {
+    async function fetchDashboardData(showLoading = true) {
       try {
-        setLoading(true);
+        if (showLoading) {
+          setLoading(true);
+        }
+
         setError('');
 
         const [productResponse, taskResponse, resourceResponse] =
@@ -51,15 +54,42 @@ function Dashboard() {
         );
       } catch (err) {
         console.error('Dashboard data loading error:', err);
+
         setError(
           'Unable to load dashboard data. Please check whether the backend server is running.'
         );
       } finally {
-        setLoading(false);
+        if (showLoading) {
+          setLoading(false);
+        }
       }
     }
 
+    // Use the Socket.IO connection created after login
+    const socket = getSocket();
+
+    // Refresh dashboard data when products, tasks or resources change
+    const handleDashboardUpdate = () => {
+      fetchDashboardData(false);
+    };
+
+    if (socket) {
+      socket.on('product:changed', handleDashboardUpdate);
+      socket.on('task:changed', handleDashboardUpdate);
+      socket.on('resource:changed', handleDashboardUpdate);
+    }
+
+    // Load the initial dashboard data
     fetchDashboardData();
+
+    // Clean up listeners when the Dashboard component unmounts
+    return () => {
+      if (socket) {
+        socket.off('product:changed', handleDashboardUpdate);
+        socket.off('task:changed', handleDashboardUpdate);
+        socket.off('resource:changed', handleDashboardUpdate);
+      }
+    };
   }, []);
 
   // Scroll to Analytics when Analytics route opens

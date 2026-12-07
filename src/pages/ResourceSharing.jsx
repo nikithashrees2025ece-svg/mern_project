@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { addActivity } from '../Activity.js';
 import { addNotification } from '../Notifications.js';
 import API from '../api';
+import { getSocket } from '../socket';
 
 function ResourceSharing() {
   const [resources, setResources] = useState([]);
@@ -21,22 +22,54 @@ function ResourceSharing() {
   const [statusFilter, setStatusFilter] = useState('all');
 
   // Fetch resources from MongoDB
-  useEffect(() => {
-    fetchResources();
-  }, []);
-
-  async function fetchResources() {
+  
+// Fetch resources from MongoDB
+async function fetchResources(showLoading = true) {
     try {
-      setLoading(true);
-      const response = await API.get('/resources');
-      setResources(response.data);
+        if (showLoading) {
+            setLoading(true);
+        }
+
+        const response = await API.get('/resources');
+        setResources(response.data);
+
     } catch (error) {
-      console.error('Error fetching resources:', error);
-      alert('Unable to load resources from the server.');
+        console.error('Error fetching resources:', error);
+
+        if (showLoading) {
+            alert('Unable to load resources from the server.');
+        }
     } finally {
-      setLoading(false);
+        if (showLoading) {
+            setLoading(false);
+        }
     }
-  }
+}
+
+// Fetch resources and listen for real-time updates
+useEffect(() => {
+    const socket = getSocket();
+
+    // When any user adds, edits, or deletes a resource
+    const handleResourceChange = () => {
+        fetchResources(false);
+    };
+
+    if (socket) {
+        socket.on('resource:changed', handleResourceChange);
+    }
+
+    // Load existing resources
+    fetchResources();
+
+    // Clean up listener
+    return () => {
+        if (socket) {
+            socket.off('resource:changed', handleResourceChange);
+        }
+    };
+}, []);
+
 
   // Calculate resource statistics
   const statistics = useMemo(() => {

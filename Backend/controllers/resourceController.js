@@ -1,5 +1,6 @@
 
 const Resource = require('../models/Resource');
+const { getIO } = require('../config/socket');
 
 // Get all community resources and identify their owners
 const getResources = async (req, res) => {
@@ -28,6 +29,12 @@ const addResource = async (req, res) => {
         const resource = await Resource.create({
             ...req.body,
             user: req.user.id
+        });
+
+        // Notify all connected users that a resource was added
+        getIO().emit('resource:changed', {
+            action: 'created',
+            resourceId: resource._id.toString()
         });
 
         res.status(201).json({
@@ -75,6 +82,12 @@ const updateResource = async (req, res) => {
             });
         }
 
+        // Notify all connected users that a resource was updated
+        getIO().emit('resource:changed', {
+            action: 'updated',
+            resourceId: resource._id.toString()
+        });
+
         res.status(200).json({
             ...resource.toObject(),
             isOwner: true
@@ -97,6 +110,12 @@ const deleteResource = async (req, res) => {
                 message: 'Resource not found'
             });
         }
+
+        // Notify all connected users that a resource was deleted
+        getIO().emit('resource:changed', {
+            action: 'deleted',
+            resourceId: resource._id.toString()
+        });
 
         res.status(200).json({
             message: 'Resource deleted successfully'

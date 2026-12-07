@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import API from '../api';
+import { disconnectSocket, getSocket } from '../socket';
 
 function Navbar({ onMenuClick }) {
   const navigate = useNavigate();
@@ -9,18 +10,21 @@ function Navbar({ onMenuClick }) {
 
   useEffect(() => {
     let isMounted = true;
+    let latestRequest = 0;
 
+    // Fetch the latest unread notification count
     async function fetchUnreadCount() {
-      // Do not fetch notifications without a token
       if (!localStorage.getItem('token')) {
         setUnreadCount(0);
         return;
       }
 
+      const requestId = ++latestRequest;
+
       try {
         const response = await API.get('/notifications');
 
-        if (isMounted) {
+        if (isMounted && requestId === latestRequest) {
           const unread = response.data.filter(
             notification => !notification.read
           ).length;
@@ -35,13 +39,42 @@ function Navbar({ onMenuClick }) {
       }
     }
 
-    fetchUnreadCount();
+    // Get the existing Socket.IO connection
+    const socket = getSocket();
 
-    const interval = setInterval(fetchUnreadCount, 10000);
+    // New notification received
+    const handleNewNotification = () => {
+      fetchUnreadCount();
+    };
+
+    // All notifications marked as read
+    const handleReadAll = () => {
+      setUnreadCount(0);
+    };
+
+    // Notification deleted
+    const handleDeletedNotification = () => {
+      fetchUnreadCount();
+    };
+
+    // Listen for real-time events
+    if (socket) {
+      socket.on('notification:new', handleNewNotification);
+      socket.on('notification:read-all', handleReadAll);
+      socket.on('notification:deleted', handleDeletedNotification);
+    }
+
+    // Initial count
+    fetchUnreadCount();
 
     return () => {
       isMounted = false;
-      clearInterval(interval);
+
+      if (socket) {
+        socket.off('notification:new', handleNewNotification);
+        socket.off('notification:read-all', handleReadAll);
+        socket.off('notification:deleted', handleDeletedNotification);
+      }
     };
   }, []);
 
@@ -51,6 +84,9 @@ function Navbar({ onMenuClick }) {
     );
 
     if (confirmLogout) {
+      // Disconnect Socket.IO before clearing the token
+      disconnectSocket();
+
       localStorage.removeItem('token');
       localStorage.removeItem('isLoggedIn');
       localStorage.removeItem('userEmail');

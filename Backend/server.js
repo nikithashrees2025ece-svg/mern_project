@@ -13,6 +13,8 @@ const profileRoutes = require('./routes/profileRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const authRoutes = require('./routes/authRoutes');
 const aiRoutes = require('./routes/aiRoutes');
+const http = require('http');
+const { initializeSocket } = require('./config/socket');
 // Load environment variables
 dotenv.config();
 
@@ -76,8 +78,17 @@ app.use((error, req, res, next) => {
 connectDB();
 
 // Start server
+
+
+// Create HTTP server
+const server = http.createServer(app);
+
+// Initialize Socket.IO
+initializeSocket(server);
+
+// Start server
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
+server.listen(PORT, () => {
     console.log(`LifeLoop Server running on port ${PORT}`);
 });

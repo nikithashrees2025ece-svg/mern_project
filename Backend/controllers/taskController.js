@@ -1,5 +1,6 @@
 
 const Task = require('../models/Task');
+const { getIO } = require('../config/socket');
 
 // Get tasks belonging to the logged-in user
 const getTasks = async (req, res) => {
@@ -17,6 +18,10 @@ const addTask = async (req, res) => {
         const task = await Task.create({
             ...req.body,
             user: req.user.id
+        });
+
+        getIO().to(req.user.id.toString()).emit('task:changed', {
+            action: 'created'
         });
 
         res.status(201).json(task);
@@ -41,6 +46,10 @@ const updateTask = async (req, res) => {
             return res.status(404).json({ message: 'Task not found' });
         }
 
+        getIO().to(req.user.id.toString()).emit('task:changed', {
+            action: 'updated'
+        });
+
         res.status(200).json(task);
     } catch (error) {
         res.status(400).json({ message: error.message });
@@ -58,6 +67,10 @@ const deleteTask = async (req, res) => {
         if (!task) {
             return res.status(404).json({ message: 'Task not found' });
         }
+
+        getIO().to(req.user.id.toString()).emit('task:changed', {
+            action: 'deleted'
+        });
 
         res.status(200).json({ message: 'Task deleted successfully' });
     } catch (error) {

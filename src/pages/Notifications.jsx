@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import API from '../api';
+import { getSocket } from '../socket';
 
 function Notifications() {
     const [notifications, setNotifications] = useState([]);
@@ -25,8 +26,60 @@ function Notifications() {
         }
     }
 
+    // Fetch existing notifications and listen for real-time events
     useEffect(() => {
+        const socket = getSocket();
+
+        // Listen for new notifications
+        const handleNewNotification = (notification) => {
+            setNotifications(previousNotifications => {
+                const alreadyExists = previousNotifications.some(
+                    item => item._id === notification._id
+                );
+
+                if (alreadyExists) {
+                    return previousNotifications;
+                }
+
+                return [notification, ...previousNotifications].slice(0, 50);
+            });
+        };
+
+        // Listen when all notifications are marked as read
+        const handleReadAll = () => {
+            setNotifications(previousNotifications =>
+                previousNotifications.map(notification => ({
+                    ...notification,
+                    read: true
+                }))
+            );
+        };
+
+        // Listen when a notification is deleted
+        const handleDeletedNotification = ({ id }) => {
+            setNotifications(previousNotifications =>
+                previousNotifications.filter(
+                    notification => notification._id !== id
+                )
+            );
+        };
+
+        if (socket) {
+            socket.on('notification:new', handleNewNotification);
+            socket.on('notification:read-all', handleReadAll);
+            socket.on('notification:deleted', handleDeletedNotification);
+        }
+
         fetchNotifications();
+
+        // Remove listeners when component unmounts
+        return () => {
+            if (socket) {
+                socket.off('notification:new', handleNewNotification);
+                socket.off('notification:read-all', handleReadAll);
+                socket.off('notification:deleted', handleDeletedNotification);
+            }
+        };
     }, []);
 
     // Count unread notifications
@@ -151,7 +204,6 @@ function Notifications() {
 
                     ) : notifications.length === 0 ? (
 
-                        /* EMPTY STATE */
                         <div className="text-center py-12">
 
                             <div className="text-5xl mb-4">
@@ -181,12 +233,10 @@ function Notifications() {
                                 }`}
                             >
 
-                                {/* NOTIFICATION ICON */}
                                 <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center text-2xl shrink-0">
                                     {notificationIcons[notification.type] || '🔔'}
                                 </div>
 
-                                {/* NOTIFICATION DETAILS */}
                                 <div className="flex-1 min-w-0">
 
                                     <p className="font-semibold text-gray-800 break-words">
@@ -209,7 +259,6 @@ function Notifications() {
 
                                 </div>
 
-                                {/* DELETE BUTTON */}
                                 <button
                                     type="button"
                                     onClick={() => handleDelete(notification._id)}

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import API from '../api';
+import { connectSocket } from '../socket';
 
 function Login() {
   const navigate = useNavigate();
@@ -62,6 +63,7 @@ function Login() {
 
       // Store login information
       localStorage.setItem('isLoggedIn', 'true');
+      connectSocket(response.data.token);
       localStorage.setItem('userEmail', user.email);
       localStorage.setItem('userName', user.name);
 

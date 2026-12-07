@@ -1,5 +1,6 @@
 
 const Product = require('../models/Product');
+const { getIO } = require('../config/socket');
 
 // Get products belonging to the logged-in user
 const getProducts = async (req, res) => {
@@ -17,6 +18,10 @@ const addProduct = async (req, res) => {
         const product = await Product.create({
             ...req.body,
             user: req.user.id
+        });
+
+        getIO().to(req.user.id.toString()).emit('product:changed', {
+            action: 'created'
         });
 
         res.status(201).json(product);
@@ -41,6 +46,10 @@ const updateProduct = async (req, res) => {
             return res.status(404).json({ message: 'Product not found' });
         }
 
+        getIO().to(req.user.id.toString()).emit('product:changed', {
+            action: 'updated'
+        });
+
         res.status(200).json(product);
     } catch (error) {
         res.status(400).json({ message: error.message });
@@ -58,6 +67,10 @@ const deleteProduct = async (req, res) => {
         if (!product) {
             return res.status(404).json({ message: 'Product not found' });
         }
+
+        getIO().to(req.user.id.toString()).emit('product:changed', {
+            action: 'deleted'
+        });
 
         res.status(200).json({ message: 'Product deleted successfully' });
     } catch (error) {
