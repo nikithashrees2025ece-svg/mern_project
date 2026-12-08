@@ -1,4 +1,5 @@
-// Backend/controllers/aiController.js
+
+const logger = require('../config/logger');
 
 const askAI = async (req, res) => {
     try {
@@ -18,7 +19,7 @@ const askAI = async (req, res) => {
 
         // Check API key
         if (!process.env.OPENROUTER_API_KEY) {
-            console.error('OpenRouter API key is missing.');
+            logger.error('OpenRouter API key is missing.');
 
             return res.status(500).json({
                 success: false,
@@ -55,7 +56,9 @@ const askAI = async (req, res) => {
         const data = await response.json();
 
         if (!response.ok) {
-            console.error('OpenRouter Error:', data);
+            logger.error('OpenRouter API request failed', {
+                status: response.status
+            });
 
             return res.status(response.status).json({
                 success: false,
@@ -66,11 +69,15 @@ const askAI = async (req, res) => {
         const reply = data.choices?.[0]?.message?.content;
 
         if (!reply) {
+            logger.warn('OpenRouter returned an empty AI response.');
+
             return res.status(502).json({
                 success: false,
                 message: 'The AI service returned an empty response.'
             });
         }
+
+        logger.info('AI response generated successfully.');
 
         return res.status(200).json({
             success: true,
@@ -78,7 +85,10 @@ const askAI = async (req, res) => {
         });
 
     } catch (error) {
-        console.error('AI Controller Error:', error.message);
+        logger.error('AI Controller Error:', {
+            message: error.message,
+            stack: error.stack
+        });
 
         return res.status(500).json({
             success: false,

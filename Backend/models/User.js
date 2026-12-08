@@ -27,6 +27,7 @@ const userSchema = new mongoose.Schema({
     phone: {
         type: String,
         required: [true, 'Phone number is required'],
+        trim: true,
         match: [
             /^[0-9]{10}$/,
             'Phone number must contain exactly 10 digits'
@@ -36,11 +37,22 @@ const userSchema = new mongoose.Schema({
     password: {
         type: String,
         required: [true, 'Password is required'],
-        minlength: [8, 'Password must contain at least 8 characters']
+        minlength: [8, 'Password must contain at least 8 characters'],
+        maxlength: [128, 'Password cannot exceed 128 characters'],
+        select: false
     }
 
 }, {
     timestamps: true
+});
+
+// Remove password when converting a user document to JSON
+userSchema.set('toJSON', {
+    transform: (doc, ret) => {
+        delete ret.password;
+        delete ret.__v;
+        return ret;
+    }
 });
 
 module.exports = mongoose.model('User', userSchema);

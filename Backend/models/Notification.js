@@ -11,13 +11,18 @@ const notificationSchema = new mongoose.Schema({
 
     message: {
         type: String,
-        required: true,
-        trim: true
+        required: [true, 'Notification message is required'],
+        trim: true,
+        minlength: [1, 'Notification message cannot be empty'],
+        maxlength: [500, 'Notification message cannot exceed 500 characters']
     },
 
     type: {
         type: String,
-        enum: ['product', 'task', 'resource', 'general'],
+        enum: {
+            values: ['product', 'task', 'resource', 'general'],
+            message: 'Invalid notification type'
+        },
         default: 'general'
     },
 
@@ -31,6 +36,8 @@ const notificationSchema = new mongoose.Schema({
         default: false
     }
 
-}, { timestamps: true });
+}, {
+    timestamps: true
+});
 
 module.exports = mongoose.model('Notification', notificationSchema);

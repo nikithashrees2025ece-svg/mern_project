@@ -2,6 +2,7 @@
 const User = require('../models/User');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const logger = require('../config/logger');
 
 // ==============================
 // USER SIGNUP
@@ -9,6 +10,17 @@ const jwt = require('jsonwebtoken');
 
 const signup = async (req, res) => {
     try {
+        // Validate request body
+        if (
+            !req.body ||
+            typeof req.body !== 'object' ||
+            Array.isArray(req.body)
+        ) {
+            return res.status(400).json({
+                message: 'Invalid request body.'
+            });
+        }
+
         const { name, email, phone, password } = req.body;
 
         // Validate required fields
@@ -44,7 +56,10 @@ const signup = async (req, res) => {
         // Validate email
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-        if (!emailRegex.test(cleanEmail) || cleanEmail.length > 150) {
+        if (
+            !emailRegex.test(cleanEmail) ||
+            cleanEmail.length > 150
+        ) {
             return res.status(400).json({
                 message: 'Please enter a valid email address.'
             });
@@ -58,9 +73,13 @@ const signup = async (req, res) => {
         }
 
         // Validate password
-        if (password.length < 8) {
+        if (
+            password.trim().length === 0 ||
+            password.length < 8 ||
+            Buffer.byteLength(password, 'utf8') > 72
+        ) {
             return res.status(400).json({
-                message: 'Password must contain at least 8 characters.'
+                message: 'Password must contain at least 8 characters and cannot exceed 72 UTF-8 bytes.'
             });
         }
 
@@ -97,6 +116,7 @@ const signup = async (req, res) => {
         });
 
     } catch (error) {
+
         // Handle duplicate email race condition
         if (error.code === 11000) {
             return res.status(409).json({
@@ -107,11 +127,14 @@ const signup = async (req, res) => {
         // Handle Mongoose validation errors
         if (error.name === 'ValidationError') {
             return res.status(400).json({
-                message: error.message
+                message: 'Please check the signup details and try again.'
             });
         }
 
-        console.error('Signup Error:', error.message);
+        logger.error('Signup Error:', {
+            message: error.message,
+            stack: error.stack
+        });
 
         return res.status(500).json({
             message: 'Signup failed. Please try again.'
@@ -126,6 +149,17 @@ const signup = async (req, res) => {
 
 const login = async (req, res) => {
     try {
+        // Validate request body
+        if (
+            !req.body ||
+            typeof req.body !== 'object' ||
+            Array.isArray(req.body)
+        ) {
+            return res.status(400).json({
+                message: 'Invalid request body.'
+            });
+        }
+
         const { email, password } = req.body;
 
         // Validate required fields
@@ -142,10 +176,10 @@ const login = async (req, res) => {
 
         const cleanEmail = email.trim().toLowerCase();
 
-        // Find user
+        // Find user and explicitly include password
         const user = await User.findOne({
             email: cleanEmail
-        });
+        }).select('+password');
 
         if (!user) {
             return res.status(401).json({
@@ -167,7 +201,7 @@ const login = async (req, res) => {
 
         // Check JWT configuration
         if (!process.env.JWT_SECRET) {
-            console.error('JWT_SECRET is not configured.');
+            logger.error('JWT_SECRET is not configured.');
 
             return res.status(500).json({
                 message: 'Server authentication configuration error.'
@@ -176,9 +210,12 @@ const login = async (req, res) => {
 
         // Generate JWT token
         const token = jwt.sign(
-            { id: user._id },
+            { id: user._id.toString() },
             process.env.JWT_SECRET,
-            { expiresIn: '1d' }
+            {
+                expiresIn: '1d',
+                algorithm: 'HS256'
+            }
         );
 
         return res.status(200).json({
@@ -193,7 +230,11 @@ const login = async (req, res) => {
         });
 
     } catch (error) {
-        console.error('Login Error:', error.message);
+
+        logger.error('Login Error:', {
+            message: error.message,
+            stack: error.stack
+        });
 
         return res.status(500).json({
             message: 'Login failed. Please try again.'
