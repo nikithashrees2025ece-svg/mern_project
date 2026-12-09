@@ -3,6 +3,9 @@ import { io } from 'socket.io-client';
 
 let socket = null;
 
+const SOCKET_URL =
+    import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+
 // Connect the logged-in user
 export const connectSocket = (token) => {
     if (!token) {
@@ -20,7 +23,7 @@ export const connectSocket = (token) => {
         socket.disconnect();
     }
 
-    socket = io('http://localhost:5000', {
+    socket = io(SOCKET_URL, {
         auth: {
             token
         },

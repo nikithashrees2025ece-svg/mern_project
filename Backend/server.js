@@ -23,7 +23,7 @@ const startServer = async () => {
         initializeSocket(server);
 
         // Start listening
-        server.listen(PORT, () => {
+       server.listen(PORT, '0.0.0.0', () => {
             logger.info(`LifeLoop Server running on port ${PORT}`);
         });
 
